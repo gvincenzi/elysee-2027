@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Élysée 2027 — Observatoire de la campagne</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="aurora-bg">
+    <div class="aurora-blob blob-bleu"></div>
+    <div class="aurora-blob blob-rouge"></div>
+    <div class="aurora-blob blob-blanc"></div>
+  </div>
+
+  <!-- Topbar Sticky -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#accueil" class="brand">
+        <div class="cocarde"><div class="cocarde-inner">27</div></div>
+        <span class="brand-name">Élysée 2027</span>
+      </a>
+
+      <nav class="anchor-links">
+        <a href="#accueil">Sondages</a>
+        <button class="nav-drawer-btn" data-drawer="news">Actualités</button>
+        <button class="nav-drawer-btn" data-drawer="parrainages">Parrainages</button>
+        <button class="nav-drawer-btn" data-drawer="agenda">Prochains RDV</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="action-btn" id="theme-btn">☀️ Clair</button>
+        <button class="action-btn" id="refresh-btn">↻ Sync</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cockpit Landing Page -->
+  <main class="page-container">
+    <!-- 0. HERO COUNTDOWN -->
+    <section id="accueil" class="countdown-hero glass-card">
+      <div class="cd-hero-left">
+        <div class="cd-live-tag">
+          <span class="pulse-dot" style="background:#ef4444"></span>
+          Élection Présidentielle • Jour J
+        </div>
+        <h2 class="cd-hero-title">Compte à rebours vers l'Élysée</h2>
+        <div class="cd-dates-row">
+          <span><strong>1er tour :</strong> 18 avril 2027</span>
+          <span>•</span>
+          <span><strong>2nd tour :</strong> 2 mai 2027</span>
+        </div>
+      </div>
+
+      <div class="cd-grid">
+        <div class="cd-unit">
+          <span class="cd-num" id="cd-days">---</span>
+          <span class="cd-label">Jours</span>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit">
+          <span class="cd-num" id="cd-hours">--</span>
+          <span class="cd-label">Heures</span>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit">
+          <span class="cd-num" id="cd-mins">--</span>
+          <span class="cd-label">Minutes</span>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit cd-unit-secs">
+          <span class="cd-num" id="cd-secs">--</span>
+          <span class="cd-label">Secondes</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. SONDAGES & FOCUS CANDIDAT -->
+    <section id="top-sondage" class="section-block">
+      <div class="section-head">
+        <div>
+          <div class="kicker">Baromètre Élysée 2027 • Open Data</div>
+          <h1 class="section-title">Intentions de vote & duels</h1>
+        </div>
+      </div>
+      <div id="polls-container">
+        <div class="skeleton" style="height:420px"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Drawer Laterale (Actualités, Parrainages, Agenda) -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="kicker" id="drawer-kicker">Section</div>
+        <h2 class="drawer-title" id="drawer-title">Titre</h2>
+      </div>
+      <button class="drawer-close" id="drawer-close" aria-label="Fermer">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- Bandeau En Direct -->
+  <div class="ticker-wrap">
+    <div class="ticker-badge"><span class="pulse-dot"></span> En direct</div>
+    <div class="ticker-track" id="live-ticker">
+      <span class="ticker-item">Chargement des dépêches de campagne 2027...</span>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

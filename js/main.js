@@ -1,0 +1,715 @@
+// js/main.js
+import { storage } from './storage.js';
+import { fetchCampaignNews } from './api-news.js';
+import { fetchLatestPolls, fetchCandidatePhoto } from './api-polls.js';
+
+const pollsContainer = document.getElementById('polls-container');
+const newsContainer = document.getElementById('news-container');
+const parrainagesContainer = document.getElementById('parrainages-container');
+const agendaContainer = document.getElementById('agenda-container');
+
+const searchInput = document.getElementById('search-input');
+const favFilterBtn = document.getElementById('fav-filter-btn');
+const favCountEl = document.getElementById('fav-count');
+const themeBtn = document.getElementById('theme-btn');
+
+let newsCache = [];
+let pollsCache = [];
+let selectedPollIndex = 0;
+let showAllCandidates = false;
+let onlyFavorites = false;
+let searchQuery = '';
+let idxT1 = 0;
+let idxT2 = 0;
+let showAllT1 = false;
+let playT1 = true;
+let playT2 = true;
+let timerT1 = null;
+let timerT2 = null;
+let selectedCandidate = null;
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = String(str ?? '');
+  return div.innerHTML;
+}
+
+/* ==========================================
+   1. COMPTE À REBOURS & THÈME
+   ========================================== */
+function startCountdown() {
+  const target = new Date('2027-04-18T08:00:00').getTime();
+  const elDays = document.getElementById('cd-days');
+  const elHours = document.getElementById('cd-hours');
+  const elMins = document.getElementById('cd-mins');
+  const elSecs = document.getElementById('cd-secs');
+
+  const tick = () => {
+    const d = Math.max(0, target - Date.now());
+    elDays.textContent = String(Math.floor(d / 86400000)).padStart(3, '0');
+    elHours.textContent = String(Math.floor((d / 3600000) % 24)).padStart(2, '0');
+    elMins.textContent = String(Math.floor((d / 60000) % 60)).padStart(2, '0');
+    elSecs.textContent = String(Math.floor((d / 1000) % 60)).padStart(2, '0');
+  };
+
+  tick();
+  setInterval(tick, 1000);
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('p2027_theme') || 'dark';
+  applyTheme(saved);
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    localStorage.setItem('p2027_theme', next);
+  });
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  themeBtn.textContent = theme === 'light' ? '🌙 Sombre' : '☀️ Clair';
+}
+
+/* ==========================================
+   2. SONDAGES : DERNIER SONDAGE & TOP 5
+   ========================================== */
+function getPartyColor(name) {
+  const n = name.toLowerCase();
+  if (n.includes('le pen') || n.includes('bardella')) return '#0d378a';
+  if (n.includes('mélenchon') || n.includes('melenchon') || n.includes('bompart')) return '#cc2443';
+  if (n.includes('philippe') || n.includes('attal') || n.includes('darmanin')) return '#0ea5e9';
+  if (n.includes('glucksmann') || n.includes('faure')) return '#ec4899';
+  if (n.includes('retailleau') || n.includes('wauquiez')) return '#2563eb';
+  if (n.includes('tondelier') || n.includes('jadot')) return '#16a34a';
+  if (n.includes('roussel')) return '#dc2626';
+  if (n.includes('zemmour')) return '#334155';
+  return '#6366f1';
+}
+
+function getInitials(name) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+}
+
+function isSecondTour(poll) {
+  return /2|second/i.test(poll.tour || '') || poll.candidates.length === 2;
+}
+
+function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll, isT1, isPlaying }) {
+  if (!polls.length) {
+    return `
+      <div class="glass-card poll-hero-card">
+        <span class="poll-tour-badge">${badge}</span>
+        <h3 class="poll-tour-title">${title}</h3>
+        <p style="color:var(--text-muted);margin-top:0.75rem;">Aucun sondage disponible pour ce tour.</p>
+      </div>
+    `;
+  }
+
+  const safeIdx = Math.min(currentIndex, polls.length - 1);
+  const poll = polls[safeIdx];
+  const displayed = (isT1 && !showAll) ? poll.candidates.slice(0, 5) : poll.candidates;
+  const maxVal = Math.max(...poll.candidates.map((c) => c.score), isT1 ? 35 : 60);
+
+  const subtitleParts = [
+    poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
+    poll.date ? `<span>Publié le <strong>${escapeHtml(poll.date)}</strong></span>` : '',
+    poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong></span>` : '',
+    poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
+  ].filter(Boolean);
+
+  const dotsCount = Math.min(polls.length, 10);
+
+  return `
+    <div class="glass-card poll-hero-card" id="card-${id}">
+      <div class="poll-carousel-head">
+        <div class="poll-slide-animate">
+          <span class="poll-tour-badge">${badge}</span>
+          <h3 class="poll-tour-title">${title}</h3>
+          <div class="poll-subtitle">
+            ${subtitleParts.join(' <span>•</span> ') || '<span>Intention de vote 2027</span>'}
+          </div>
+        </div>
+
+        <div class="carousel-controls">
+          ${polls.length > 1 ? `
+            <button class="carousel-play-btn ${isPlaying ? '' : 'paused'}" data-play="${id}" title="Play / Pause">
+              ${isPlaying ? '⏸ Pause' : '▶ Play'}
+            </button>
+          ` : ''}
+          <button class="carousel-btn" data-carousel="${id}" data-dir="-1" title="Sondage plus récent">←</button>
+          <span class="carousel-counter">${safeIdx + 1} / ${polls.length}</span>
+          <button class="carousel-btn" data-carousel="${id}" data-dir="1" title="Sondage précédent">→</button>
+        </div>
+      </div>
+
+      <div class="top5-list poll-slide-animate">
+        ${displayed.map((c, idx) => {
+          const isHighlight = isT1 ? idx < 2 : idx === 0;
+          const color = getPartyColor(c.name);
+          const tagText = isT1 ? 'Qualifié 2nd tour' : 'En tête du duel';
+          const isSelected = selectedCandidate && c.name.toLowerCase() === selectedCandidate.toLowerCase();
+
+          return `
+            <div class="rank-row ${isHighlight ? 'qualifie' : ''} ${isSelected ? 'selected-cand' : ''}">
+              <div class="rank-num">#${idx + 1}</div>
+              <div class="cand-avatar clickable" data-cand="${escapeHtml(c.name)}" style="background:${color}" title="Voir les meilleurs résultats de ${escapeHtml(c.name)}">
+                ${escapeHtml(getInitials(c.name))}
+              </div>
+              <div class="cand-info">
+                <span class="cand-name">${escapeHtml(c.name)}</span>
+                ${isHighlight ? `<span class="cand-tag">${tagText}</span>` : ''}
+              </div>
+              <div class="poll-track">
+                <div class="poll-fill" style="width:${(c.score / maxVal) * 100}%; background:${color};"></div>
+              </div>
+              <div class="poll-pct">${c.score.toFixed(1)}%</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      ${isT1 && poll.candidates.length > 5 ? `
+        <div class="poll-footer-actions">
+          <span style="font-size:0.8rem;color:var(--text-muted);">Affichage : ${displayed.length} sur ${poll.candidates.length} personnalités testées</span>
+          <button class="action-btn" id="toggle-all-t1">
+            ${showAll ? 'Réduire au Top 5' : `Voir les ${poll.candidates.length} candidats`}
+          </button>
+        </div>
+      ` : ''}
+
+      ${polls.length > 1 ? `
+        <div class="carousel-dots">
+          ${Array.from({ length: dotsCount }, (_, i) => `
+            <button class="carousel-dot ${i === safeIdx ? 'active' : ''}" data-carousel="${id}" data-goto="${i}" aria-label="Sondage ${i + 1}"></button>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function loadAvatarsInside(rootEl) {
+  rootEl.querySelectorAll('.cand-avatar').forEach(async (avatarEl) => {
+    const name = avatarEl.dataset.cand;
+    const imgUrl = await fetchCandidatePhoto(name);
+    if (imgUrl) {
+      avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(name)}" loading="lazy" />`;
+    }
+  });
+}
+
+function bindCarouselEvents(id, list, polls) {
+  const card = document.getElementById(`card-${id}`);
+  if (!card) return;
+
+  loadAvatarsInside(card);
+
+  card.querySelectorAll('.cand-avatar.clickable').forEach((avatar) => {
+    avatar.addEventListener('click', () => {
+      selectCandidate(avatar.dataset.cand, polls);
+    });
+  });
+
+  // Frecce (con loop circolare)
+  card.querySelectorAll('.carousel-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dir = Number(btn.dataset.dir);
+      if (id === 't1') {
+        idxT1 = (idxT1 + dir + list.length) % list.length;
+      } else {
+        idxT2 = (idxT2 + dir + list.length) % list.length;
+      }
+      refreshSingleCarousel(id, polls);
+    });
+  });
+
+  // Pallini
+  card.querySelectorAll('.carousel-dot').forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const target = Number(dot.dataset.goto);
+      if (id === 't1') idxT1 = target;
+      else idxT2 = target;
+      refreshSingleCarousel(id, polls);
+    });
+  });
+
+  // Bottone Play / Pause
+  card.querySelector('[data-play]')?.addEventListener('click', () => {
+    if (id === 't1') playT1 = !playT1;
+    else playT2 = !playT2;
+    refreshSingleCarousel(id, polls);
+    setupAutoPlay(polls);
+  });
+
+  // Top 5 / Tutti (solo 1er tour)
+  if (id === 't1') {
+    card.querySelector('#toggle-all-t1')?.addEventListener('click', () => {
+      showAllT1 = !showAllT1;
+      refreshSingleCarousel('t1', polls);
+    });
+  }
+}
+
+function refreshSingleCarousel(id, polls) {
+  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT2 = polls.filter((p) => isSecondTour(p));
+  const isT1 = id === 't1';
+  const list = isT1 ? pollsT1 : pollsT2;
+
+  const oldCard = document.getElementById(`card-${id}`);
+  if (!oldCard) return;
+
+  const html = buildPollCarouselHtml({
+    id,
+    badge: isT1 ? '1er Tour • 18 Avril 2027' : '2nd Tour • 2 Mai 2027',
+    title: isT1 ? 'Classement du 1er tour (Top 5)' : 'Duels testés au 2nd tour',
+    polls: list,
+    currentIndex: isT1 ? idxT1 : idxT2,
+    showAll: isT1 ? showAllT1 : true,
+    isT1,
+    isPlaying: isT1 ? playT1 : playT2,
+  });
+
+  oldCard.outerHTML = html;
+  bindCarouselEvents(id, list, polls);
+}
+
+function setupAutoPlay(polls) {
+  clearInterval(timerT1);
+  clearInterval(timerT2);
+
+  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT2 = polls.filter((p) => isSecondTour(p));
+
+  if (playT1 && pollsT1.length > 1) {
+    timerT1 = setInterval(() => {
+      idxT1 = (idxT1 + 1) % pollsT1.length;
+      refreshSingleCarousel('t1', polls);
+    }, 6000);
+  }
+
+  if (playT2 && pollsT2.length > 1) {
+    timerT2 = setInterval(() => {
+      idxT2 = (idxT2 + 1) % pollsT2.length;
+      refreshSingleCarousel('t2', polls);
+    }, 6000);
+  }
+}
+
+function findBestResults(candidateName, pollsT1, pollsT2) {
+  const target = candidateName.trim().toLowerCase();
+  let bestT1 = null;
+  let bestT2 = null;
+
+  for (const poll of pollsT1) {
+    const found = poll.candidates.find((c) => c.name.trim().toLowerCase() === target);
+    if (found && (!bestT1 || found.score > bestT1.score)) {
+      bestT1 = { score: found.score, institute: poll.institute, date: poll.date, hyp: poll.hyp };
+    }
+  }
+
+  for (const poll of pollsT2) {
+    const found = poll.candidates.find((c) => c.name.trim().toLowerCase() === target);
+    if (found && (!bestT2 || found.score > bestT2.score)) {
+      const opponent = poll.candidates.find((c) => c.name.trim().toLowerCase() !== target);
+      bestT2 = {
+        score: found.score,
+        institute: poll.institute,
+        date: poll.date,
+        opponent: opponent ? opponent.name : null,
+      };
+    }
+  }
+
+  return { bestT1, bestT2 };
+}
+
+function buildCandidateFocusHtml(candidateName, pollsT1, pollsT2) {
+  if (!candidateName) return '';
+  const color = getPartyColor(candidateName);
+  const { bestT1, bestT2 } = findBestResults(candidateName, pollsT1, pollsT2);
+
+  return `
+    <div class="glass-card candidate-focus-card poll-slide-animate" id="candidate-focus-card">
+      <div class="focus-header">
+        <div class="focus-avatar" data-focus-cand="${escapeHtml(candidateName)}" style="background:${color}">
+          ${escapeHtml(getInitials(candidateName))}
+        </div>
+        <div>
+          <div class="focus-kicker">Focus Candidat</div>
+          <h3 class="focus-name">${escapeHtml(candidateName)}</h3>
+          <div class="focus-hint">Cliquez sur n'importe quel portrait pour comparer</div>
+        </div>
+      </div>
+
+      <div class="focus-stats-grid">
+        <div class="focus-stat-box">
+          <span class="focus-stat-label">Meilleur score • 1er tour</span>
+          ${bestT1 ? `
+            <span class="focus-stat-score">${bestT1.score.toFixed(1)}%</span>
+            <span class="focus-stat-meta">
+              ${escapeHtml(bestT1.institute)}${bestT1.date ? ` • ${escapeHtml(bestT1.date)}` : ''}${bestT1.hyp ? ` (Scén. ${escapeHtml(bestT1.hyp)})` : ''}
+            </span>
+          ` : `
+            <span class="focus-stat-score" style="font-size:1.2rem;color:var(--text-muted)">—</span>
+            <span class="focus-stat-meta">Non testé au 1er tour</span>
+          `}
+        </div>
+
+        <div class="focus-stat-box">
+          <span class="focus-stat-label">Meilleur score • 2nd tour</span>
+          ${bestT2 ? `
+            <span class="focus-stat-score">${bestT2.score.toFixed(1)}%</span>
+            <span class="focus-stat-meta">
+              ${bestT2.opponent ? `Face à <strong>${escapeHtml(bestT2.opponent)}</strong>` : ''}
+              ${bestT2.institute ? `<br>${escapeHtml(bestT2.institute)}${bestT2.date ? ` • ${escapeHtml(bestT2.date)}` : ''}` : ''}
+            </span>
+          ` : `
+            <span class="focus-stat-score" style="font-size:1.2rem;color:var(--text-muted)">—</span>
+            <span class="focus-stat-meta">Aucun duel testé au 2nd tour</span>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function selectCandidate(name, polls) {
+  selectedCandidate = name;
+  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT2 = polls.filter((p) => isSecondTour(p));
+
+  const focusEl = document.getElementById('candidate-focus-card');
+  if (focusEl) {
+    focusEl.outerHTML = buildCandidateFocusHtml(name, pollsT1, pollsT2);
+    const newFocus = document.getElementById('candidate-focus-card');
+    const avatarEl = newFocus?.querySelector('[data-focus-cand]');
+    if (avatarEl) {
+      const imgUrl = await fetchCandidatePhoto(name);
+      if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(name)}" />`;
+    }
+  }
+
+  // Aggiorna il bordo attivo sugli avatar nei due caroselli
+  pollsContainer.querySelectorAll('.rank-row').forEach((row) => {
+    const cand = row.querySelector('.cand-avatar')?.dataset.cand || '';
+    row.classList.toggle('selected-cand', cand.toLowerCase() === name.toLowerCase());
+  });
+}
+
+function renderPolls(polls) {
+  if (!polls.length) {
+    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;">Aucune donnée de sondage disponible.</div>`;
+    return;
+  }
+
+  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT2 = polls.filter((p) => isSecondTour(p));
+
+  if (!selectedCandidate) {
+    selectedCandidate = pollsT1[0]?.candidates[0]?.name || pollsT2[0]?.candidates[0]?.name || null;
+  }
+
+  pollsContainer.innerHTML = `
+    <div class="polls-stack">
+      ${buildPollCarouselHtml({
+        id: 't1',
+        badge: '1er Tour • 18 Avril 2027',
+        title: 'Classement du 1er tour (Top 5)',
+        polls: pollsT1,
+        currentIndex: idxT1,
+        showAll: showAllT1,
+        isT1: true,
+        isPlaying: playT1,
+      })}
+      <div class="polls-right-col">
+        ${buildPollCarouselHtml({
+          id: 't2',
+          badge: '2nd Tour • 2 Mai 2027',
+          title: 'Duels testés au 2nd tour',
+          polls: pollsT2,
+          currentIndex: idxT2,
+          showAll: true,
+          isT1: false,
+          isPlaying: playT2,
+        })}
+        ${buildCandidateFocusHtml(selectedCandidate, pollsT1, pollsT2)}
+      </div>
+    </div>
+  `;
+
+  bindCarouselEvents('t1', pollsT1, polls);
+  bindCarouselEvents('t2', pollsT2, polls);
+  setupAutoPlay(polls);
+
+  // Carica la foto grande della scheda focus iniziale
+  if (selectedCandidate) {
+    const avatarEl = document.querySelector('[data-focus-cand]');
+    if (avatarEl) {
+      fetchCandidatePhoto(selectedCandidate).then((imgUrl) => {
+        if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(selectedCandidate)}" />`;
+      });
+    }
+  }
+}
+
+/* ==========================================
+   3. LIVE TICKER & DRAWER (NEWS / PARRAINAGES / AGENDA)
+   ========================================== */
+const drawer = document.getElementById('drawer');
+const drawerBackdrop = document.getElementById('drawer-backdrop');
+const drawerKicker = document.getElementById('drawer-kicker');
+const drawerTitle = document.getElementById('drawer-title');
+const drawerBody = document.getElementById('drawer-body');
+const drawerClose = document.getElementById('drawer-close');
+
+let currentDrawerTab = null;
+
+function updateTicker(articles) {
+  const ticker = document.getElementById('live-ticker');
+  if (!articles.length) return;
+  const itemsHtml = articles.slice(0, 10).map((a) =>
+    `<a class="ticker-item" href="${escapeHtml(a.link)}" target="_blank" rel="noopener">• <strong>${escapeHtml(a.source)}</strong> : ${escapeHtml(a.title)}</a>`
+  ).join('');
+  ticker.innerHTML = itemsHtml + itemsHtml;
+}
+
+function renderNewsCardsInside(containerEl) {
+  const sourceList = onlyFavorites ? storage.getBookmarks() : newsCache;
+  const favCount = document.getElementById('drawer-fav-count');
+  if (favCount) favCount.textContent = storage.getBookmarks().length;
+
+  const filtered = sourceList.filter((item) => {
+    if (!searchQuery) return true;
+    return `${item.title} ${item.source}`.toLowerCase().includes(searchQuery);
+  });
+
+  if (!filtered.length) {
+    containerEl.innerHTML = `<div class="glass-card" style="padding:2rem;text-align:center;color:var(--text-muted)">Aucun article trouvé.</div>`;
+    return;
+  }
+
+  containerEl.innerHTML = `<div class="news-bento">
+    ${filtered.map((item, idx) => {
+      const isHero = idx === 0 && !onlyFavorites && !searchQuery;
+      const dateStr = new Date(item.date).toLocaleDateString('fr-FR', {
+        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+      const saved = storage.isBookmarked(item.id);
+
+      return `
+        <article class="glass-card news-card ${isHero ? 'hero-article' : ''}">
+          ${item.image ? `
+            <div class="news-img-wrap">
+              <img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.parentElement.remove()">
+              <span class="media-pill">${escapeHtml(item.source)}</span>
+            </div>
+          ` : ''}
+          <div class="news-body">
+            <div class="news-meta">
+              ${isHero ? '<span class="tag-une">● À la Une</span>' : `<span>${escapeHtml(item.source)}</span>`}
+              <span>${dateStr}</span>
+            </div>
+            <h3><a href="${escapeHtml(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a></h3>
+            <div class="news-footer">
+              <button class="fav-btn ${saved ? 'saved' : ''}" data-id="${escapeHtml(item.id)}">
+                ${saved ? '★ Sauvegardé' : '☆ Lire plus tard'}
+              </button>
+              <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener" style="font-size:0.8rem;color:var(--text-muted);text-decoration:none;">Ouvrir ↗</a>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('')}
+  </div>`;
+
+  containerEl.querySelectorAll('.fav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = sourceList.find((i) => i.id === btn.dataset.id);
+      if (item) {
+        storage.toggleBookmark(item);
+        renderNewsCardsInside(containerEl);
+      }
+    });
+  });
+}
+
+function renderNewsDrawer() {
+  drawerBody.innerHTML = `
+    <div class="news-toolbar">
+      <div class="search-box" style="flex:1">
+        <span>🔍</span>
+        <input type="search" id="drawer-search-input" value="${escapeHtml(searchQuery)}" placeholder="Filtrer par candidat, média..." />
+      </div>
+      <button class="filter-pill-btn ${onlyFavorites ? 'active' : ''}" id="drawer-fav-btn">
+        ⭐ Sauvegardés (<span id="drawer-fav-count">${storage.getBookmarks().length}</span>)
+      </button>
+    </div>
+    <div id="drawer-news-list"></div>
+  `;
+
+  const listEl = document.getElementById('drawer-news-list');
+  renderNewsCardsInside(listEl);
+
+  document.getElementById('drawer-search-input').addEventListener('input', (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    renderNewsCardsInside(listEl);
+  });
+
+  document.getElementById('drawer-fav-btn').addEventListener('click', (e) => {
+    onlyFavorites = !onlyFavorites;
+    e.currentTarget.classList.toggle('active', onlyFavorites);
+    renderNewsCardsInside(listEl);
+  });
+}
+
+function renderParrainagesDrawer() {
+  const items = [
+    { name: 'Ouverture officielle', role: 'Décret de convocation (Fév. 2027)', count: 0, depts: 0, color: '#64748b' },
+    { name: 'Seuil légal requis', role: 'Validation Conseil constitutionnel', count: 500, depts: 30, color: '#2563eb' },
+  ];
+
+  drawerBody.innerHTML = `
+    <div class="glass-card" style="padding:1.35rem;">
+      <p style="color:var(--text-muted);font-size:0.9rem;line-height:1.5;">
+        La collecte officielle débutera au plus tard le <strong>7 février 2027</strong> et s'achèvera le <strong>12 mars 2027</strong>.
+        Chaque candidat doit réunir au moins <strong>500 signatures d'élus</strong> réparties sur au moins <strong>30 départements</strong> (max. 50 par département).
+      </p>
+    </div>
+    <div class="grid-2">
+      ${items.map((c) => {
+        const pct = Math.min(100, (c.count / 500) * 100);
+        const circ = 2 * Math.PI * 32;
+        const offset = circ - (pct / 100) * circ;
+        return `
+          <div class="glass-card parrainage-card">
+            <div>
+              <div style="font-weight:700;font-size:1.05rem;">${escapeHtml(c.name)}</div>
+              <div style="color:var(--text-muted);font-size:0.84rem;margin-top:0.2rem;">${escapeHtml(c.role)}</div>
+              <div style="font-family:var(--font-mono);font-size:0.78rem;margin-top:0.6rem;color:#60a5fa;">${c.depts} / 30 départements min.</div>
+            </div>
+            <div class="ring-wrap">
+              <svg><circle class="ring-bg" cx="38" cy="38" r="32"/><circle class="ring-fg" cx="38" cy="38" r="32" stroke="${c.color}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg>
+              <div class="ring-val">${c.count}</div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+const EVENTS = [
+  { title: 'Ouverture du recueil des parrainages', date: '2027-02-07', desc: 'Publication du décret de convocation des électeurs.' },
+  { title: 'Clôture des parrainages (500 signatures)', date: '2027-03-12', desc: 'Date limite de dépôt au Conseil constitutionnel à 18h.' },
+  { title: '1er Tour — Élection Présidentielle', date: '2027-04-18', desc: 'Ouverture des bureaux de vote de 8h à 19h/20h.' },
+  { title: '2nd Tour — Élection Présidentielle', date: '2027-05-02', desc: 'Second tour et proclamation des résultats.' },
+];
+
+function downloadIcs(ev) {
+  const d = ev.date.replace(/-/g, '');
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
+    `DTSTART;VALUE=DATE:${d}`, `SUMMARY:${ev.title}`, `DESCRIPTION:${ev.desc}`,
+    'END:VEVENT', 'END:VCALENDAR'
+  ].join('\r\n');
+  const blob = new Blob([ics], { type: 'text/calendar' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${d}-presidentielle-2027.ics`;
+  a.click();
+}
+
+function renderAgendaDrawer() {
+  drawerBody.innerHTML = `<div class="grid-2">
+    ${EVENTS.map((ev, i) => `
+      <div class="glass-card agenda-card">
+        <span class="agenda-date">${new Date(ev.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        <h3 style="font-family:var(--font-serif);font-size:1.2rem;">${escapeHtml(ev.title)}</h3>
+        <p style="color:var(--text-muted);font-size:0.86rem;">${escapeHtml(ev.desc)}</p>
+        <button class="ics-btn" data-idx="${i}">📅 Ajouter à mon agenda (.ics)</button>
+      </div>
+    `).join('')}
+  </div>`;
+
+  drawerBody.querySelectorAll('.ics-btn').forEach((btn) => {
+    btn.addEventListener('click', () => downloadIcs(EVENTS[Number(btn.dataset.idx)]));
+  });
+}
+
+function openDrawer(tab) {
+  currentDrawerTab = tab;
+  document.querySelectorAll('.nav-drawer-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.drawer === tab);
+  });
+
+  if (tab === 'news') {
+    drawerKicker.textContent = 'Veille Médiatique';
+    drawerTitle.textContent = 'À la Une de la campagne';
+    renderNewsDrawer();
+  } else if (tab === 'parrainages') {
+    drawerKicker.textContent = 'Conseil Constitutionnel';
+    drawerTitle.textContent = 'Course aux 500 parrainages';
+    renderParrainagesDrawer();
+  } else if (tab === 'agenda') {
+    drawerKicker.textContent = 'Calendrier Officiel';
+    drawerTitle.textContent = 'Prochains rendez-vous';
+    renderAgendaDrawer();
+  }
+
+  drawer.classList.add('open');
+  drawerBackdrop.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDrawer() {
+  currentDrawerTab = null;
+  drawer.classList.remove('open');
+  drawerBackdrop.classList.remove('open');
+  drawer.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  document.querySelectorAll('.nav-drawer-btn').forEach((b) => b.classList.remove('active'));
+}
+
+/* ==========================================
+   4. CHARGEMENT INITIAL & ÉVÉNEMENTS
+   ========================================== */
+async function loadAllData() {
+  try {
+    pollsCache = await fetchLatestPolls();
+    renderPolls(pollsCache);
+  } catch (err) {
+    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;color:var(--rouge)">Erreur sondages : ${escapeHtml(err.message)}</div>`;
+  }
+
+  try {
+    newsCache = await fetchCampaignNews();
+    updateTicker(newsCache);
+    if (currentDrawerTab === 'news') renderNewsDrawer();
+  } catch (err) {
+    if (currentDrawerTab === 'news') {
+      drawerBody.innerHTML = `<div class="glass-card" style="padding:2rem;color:var(--rouge)">Erreur actualités : ${escapeHtml(err.message)}</div>`;
+    }
+  }
+}
+
+document.querySelectorAll('.nav-drawer-btn').forEach((btn) => {
+  btn.addEventListener('click', () => openDrawer(btn.dataset.drawer));
+});
+
+drawerClose.addEventListener('click', closeDrawer);
+drawerBackdrop.addEventListener('click', closeDrawer);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && currentDrawerTab) closeDrawer();
+});
+
+document.getElementById('refresh-btn').addEventListener('click', () => {
+  storage.clearCache();
+  loadAllData();
+});
+
+initTheme();
+startCountdown();
+loadAllData();
