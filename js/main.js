@@ -638,9 +638,44 @@ function renderAgendaDrawer() {
   });
 }
 
+function renderAboutDrawer() {
+  drawerBody.innerHTML = `
+    <div class="glass-card" style="padding:1.4rem; display:flex; flex-direction:column; gap:0.75rem;">
+      <h3 style="font-family:var(--font-serif); font-size:1.25rem;">Projet citoyen & Open Source</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.55;">
+        <strong>Élysée 2027</strong> est un observatoire indépendant, gratuit et sans publicité, développé sans affiliation politique ni institutionnelle.
+        Son code source est librement accessible et réutilisable sous <strong>licence MIT</strong>.
+      </p>
+      <div style="display:flex; flex-wrap:wrap; gap:0.6rem; margin-top:0.25rem;">
+        <a href="https://github.com/VOTRE-NOM-UTILISATEUR/elysee-2027" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none; flex:0 1 auto;">
+          💻 Code source sur GitHub ↗
+        </a>
+      </div>
+    </div>
+
+    <div class="glass-card" style="padding:1.4rem; display:flex; flex-direction:column; gap:0.65rem;">
+      <h3 style="font-family:var(--font-serif); font-size:1.25rem;">Sources des données (Open Data)</h3>
+      <ul style="color:var(--text-muted); font-size:0.88rem; line-height:1.65; padding-left:1.15rem;">
+        <li><strong>Sondages :</strong> Jeu de données ouvert <em>Sondax 2027</em> sur <a href="https://www.data.gouv.fr/" target="_blank" rel="noopener" style="color:#60a5fa;">data.gouv.fr</a> (API Tabulaire officielle).</li>
+        <li><strong>Portraits des candidats :</strong> API REST publique de <a href="https://fr.wikipedia.org/" target="_blank" rel="noopener" style="color:#60a5fa;">Wikipédia France</a>.</li>
+        <li><strong>Actualités :</strong> Flux publics de <em>Le Monde</em>, <em>Le Figaro</em> et <em>Franceinfo</em> via <em>rss2json</em>.</li>
+        <li><strong>Parrainages (à venir en 2027) :</strong> Publications officielles du Conseil constitutionnel sur <a href="https://www.data.gouv.fr/" target="_blank" rel="noopener" style="color:#60a5fa;">data.gouv.fr</a>.</li>
+      </ul>
+    </div>
+
+    <div class="glass-card" style="padding:1.4rem; display:flex; flex-direction:column; gap:0.6rem;">
+      <h3 style="font-family:var(--font-serif); font-size:1.25rem;">Auteur, Licence & Confidentialité</h3>
+      <p style="color:var(--text-muted); font-size:0.88rem; line-height:1.55;">
+        Conçu et développé par <strong>Giuseppe Vincenzi</strong> • Licence <strong>MIT</strong>.<br>
+        <strong>Vie privée :</strong> Ce site ne possède ni base de données, ni outil de suivi, ni cookie publicitaire. Vos préférences (thème, favoris, cache) restent strictement stockées dans le <code>localStorage</code> de votre navigateur.
+      </p>
+    </div>
+  `;
+}
+
 function openDrawer(tab) {
   currentDrawerTab = tab;
-  document.querySelectorAll('.nav-drawer-btn').forEach((b) => {
+  document.querySelectorAll('[data-drawer]').forEach((b) => {
     b.classList.toggle('active', b.dataset.drawer === tab);
   });
 
@@ -656,6 +691,10 @@ function openDrawer(tab) {
     drawerKicker.textContent = 'Calendrier Officiel';
     drawerTitle.textContent = 'Prochains rendez-vous';
     renderAgendaDrawer();
+  } else if (tab === 'about') {
+    drawerKicker.textContent = 'Transparence & Open Source';
+    drawerTitle.textContent = 'À propos & Mentions légales';
+    renderAboutDrawer();
   }
 
   drawer.classList.add('open');
@@ -670,7 +709,7 @@ function closeDrawer() {
   drawerBackdrop.classList.remove('open');
   drawer.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
-  document.querySelectorAll('.nav-drawer-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('[data-drawer]').forEach((b) => b.classList.remove('active'));
 }
 
 /* ==========================================
@@ -695,7 +734,7 @@ async function loadAllData() {
   }
 }
 
-document.querySelectorAll('.nav-drawer-btn').forEach((btn) => {
+document.querySelectorAll('[data-drawer]').forEach((btn) => {
   btn.addEventListener('click', () => openDrawer(btn.dataset.drawer));
 });
 

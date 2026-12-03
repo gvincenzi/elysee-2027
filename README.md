@@ -1,10 +1,16 @@
-# 🇫🇷 Élysée 2027 — Observatoire de la campagne présidentielle
+<p align="center">
+  <img src="./icon.svg" width="110" height="110" alt="Logo Élysée 2027" />
+</p>
 
-Un tableau de bord (« cockpit ») moderne et 100 % statique pour suivre en temps réel la campagne de l'élection présidentielle française de 2027.
+<h1 align="center">🇫🇷 Élysée 2027 — Observatoire de la campagne</h1>
 
-Conçu sans base de données ni serveur backend, le projet s'appuie exclusivement sur des **API publiques Open Data** et sur le **`localStorage`** du navigateur pour la mise en cache et la personnalisation.
+<p align="center">
+  Tableau de bord (« cockpit ») moderne et 100 % statique pour suivre en temps réel la campagne de l'élection présidentielle française de 2027.
+</p>
 
 ---
+
+Conçu sans base de données ni serveur backend, le projet s'appuie exclusivement sur des **API publiques Open Data** et sur le **`localStorage`** du navigateur pour la mise en cache et la personnalisation.
 
 ## ✨ Fonctionnalités principales
 
@@ -19,13 +25,14 @@ Conçu sans base de données ni serveur backend, le projet s'appuie exclusivemen
   - **Parrainages** : suivi préparatoire de la règle des 500 signatures d'élus (ouverture en février 2027).
   - **Prochains RDV** : calendrier officiel avec export direct au format `.ics` (Google Calendar, Apple Calendar, Outlook).
 - **Thème Sombre / Clair** : mode sombre par défaut avec bascule mémorisée dans le `localStorage`.
+- **Compatible Mobile & PWA** : icône vectorielle dédiée (`icon.svg`) et support iOS (`apple-touch-icon`).
 
 ---
 
 ## 🛠️ Stack technique
 
 - **HTML5** sémantique
-- **CSS3** (Variables CSS, Grid/Flexbox, Glassmorphism, animations `clamp()` adaptatives au viewport)
+- **CSS3** (Variables CSS, Grid/Flexbox, Glassmorphism, `clamp()` adaptatif au viewport)
 - **JavaScript Vanilla (ES6 Modules)** — zéro dépendance, zéro framework
 - **Stockage client** : `localStorage` avec système de cache à expiration (TTL) pour limiter les appels réseau
 
@@ -34,6 +41,8 @@ Conçu sans base de données ni serveur backend, le projet s'appuie exclusivemen
 ```text
 /
 ├── index.html          # Structure principale et tiroir latéral
+├── icon.svg            # Logo vectoriel & favicon (histogramme tricolore 2027)
+├── icon-180.png        # Icône iOS / Apple Touch Icon (optionnel)
 ├── css/
 │   └── style.css       # Design system tricolore, thème sombre/clair, responsive
 └── js/
@@ -62,7 +71,7 @@ Le projet utilisant les **modules ES6** (`<script type="module">`), il doit êtr
 
 ```bash
 # Cloner le dépôt
-git clone https://github.com/gvincenzi/elysee-2027.git
+git clone https://github.com/VOTRE-NOM-UTILISATEUR/elysee-2027.git
 cd elysee-2027
 
 # Lancer un serveur local (au choix) :
