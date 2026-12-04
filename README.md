@@ -5,51 +5,62 @@
 <h1 align="center">🇫🇷 Élysée 2027 — Observatoire de la campagne</h1>
 
 <p align="center">
-  Tableau de bord (« cockpit ») moderne et 100 % statique pour suivre en temps réel la campagne de l'élection présidentielle française de 2027.
+  Tableau de bord (« cockpit ») moderne, 100 % statique et PWA pour suivre la campagne de l'élection présidentielle française de 2027.
+</p>
+
+<p align="center">
+  <a href="https://gvincenzi.github.io/elysee-2027/" target="_blank">
+    <strong>🌐 Accéder au site en direct : gvincenzi.github.io/elysee-2027</strong>
+  </a>
 </p>
 
 ---
 
-Conçu sans base de données ni serveur backend, le projet s'appuie exclusivement sur des **API publiques Open Data** et sur le **`localStorage`** du navigateur pour la mise en cache et la personnalisation.
+Conçu sans base de données ni serveur backend, le projet s'appuie exclusivement sur des **API publiques Open Data** et sur le **`localStorage`** du navigateur pour la mise en cache et les préférences utilisateur.
 
 ## ✨ Fonctionnalités principales
 
 - **Compte à rebours en direct** jusqu'au 1er tour (18 avril 2027) et repères du 2nd tour (2 mai 2027).
 - **Baromètre des sondages (1er & 2nd tour)** :
-  - Deux carrousels automatiques avec transition fluide, contrôles *Play / Pause* et navigation manuelle.
-  - Classement du Top 5 au 1er tour (extensible à l'ensemble des personnalités testées) et duels du 2nd tour.
+  - **Moyenne des instituts** calculée automatiquement sur les derniers relevés du 1er tour et affichée dès l'ouverture.
+  - Carrousels manuels (avec option *Play / Pause* pour le défilement automatique) présentant le Top 5 au 1er tour (extensible à toutes les personnalités testées) et les duels du 2nd tour.
   - **Focus Candidat interactif** : cliquez sur n'importe quel portrait pour afficher ses meilleurs scores enregistrés au 1er et au 2nd tour.
-- **Bandeau « En Direct »** : fil d'actualité défilant en continu en bas de l'écran.
-- **Panneau latéral (Drawer Glassmorphism)** accessible depuis la barre de navigation :
-  - **Actualités** : grille éditoriale filtrable par mot-clé avec sauvegarde d'articles (*Lire plus tard*).
-  - **Parrainages** : suivi préparatoire de la règle des 500 signatures d'élus (ouverture en février 2027).
-  - **Prochains RDV** : calendrier officiel avec export direct au format `.ics` (Google Calendar, Apple Calendar, Outlook).
+- **Panneau latéral (Drawer Glassmorphism)** accessible depuis la barre de navigation (et barre dédiée en bas sur mobile) :
+  - **Kiosque** : accès direct avec logos aux rubriques politiques des principaux médias nationaux (Presse, Chaînes d'info & TV parlementaires, Radio & Podcasts).
+  - **Parrainages** : suivi préparatoire de la règle des 500 signatures d'élus (ouverture prévue en février 2027).
+  - **Agenda** : calendrier officiel avec export direct au format `.ics` (Google Calendar, Apple Calendar, Outlook).
+  - **À propos & Mentions légales (`ⓘ`)** : transparence sur les sources Open Data, la licence MIT et la confidentialité (zéro cookie, zéro traceur).
+- **Expérience Mobile & PWA** : interface adaptée aux smartphones avec barre de navigation inférieure, duel bicolore au 2nd tour, et installation possible sur l'écran d'accueil (`manifest.json`).
 - **Thème Sombre / Clair** : mode sombre par défaut avec bascule mémorisée dans le `localStorage`.
-- **Compatible Mobile & PWA** : icône vectorielle dédiée (`icon.svg`) et support iOS (`apple-touch-icon`).
 
 ---
 
 ## 🛠️ Stack technique
 
-- **HTML5** sémantique
-- **CSS3** (Variables CSS, Grid/Flexbox, Glassmorphism, `clamp()` adaptatif au viewport)
+- **HTML5** sémantique & **PWA** (`manifest.json`)
+- **CSS3 modulaire** (Variables CSS, Grid/Flexbox, Glassmorphism, `clamp()` adaptatif au viewport)
 - **JavaScript Vanilla (ES6 Modules)** — zéro dépendance, zéro framework
-- **Stockage client** : `localStorage` avec système de cache à expiration (TTL) pour limiter les appels réseau
+- **Stockage client** : `localStorage` avec système de cache à expiration (TTL)
 
 ### Structure du projet
 
 ```text
 /
 ├── index.html          # Structure principale et tiroir latéral
+├── manifest.json       # Configuration PWA (installation mobile)
 ├── icon.svg            # Logo vectoriel & favicon (histogramme tricolore 2027)
-├── icon-180.png        # Icône iOS / Apple Touch Icon (optionnel)
+├── icon-180.png        # Icône iOS / Apple Touch Icon
 ├── css/
-│   └── style.css       # Design system tricolore, thème sombre/clair, responsive
+│   ├── base.css        # Variables de thèmes, typographie, fond Aurora
+│   ├── layout.css      # Topbar sticky et conteneur principal adaptatif
+│   ├── countdown.css   # Section Hero Countdown tricolore
+│   ├── polls.css       # Carrousels 1er/2nd tour, barres et Focus Candidat
+│   ├── drawer.css      # Panneau latéral, Kiosque, Parrainages et Agenda
+│   └── mobile.css      # Ergonomie dédiée aux écrans mobiles (< 768px)
 └── js/
-    ├── main.js         # Contrôleur principal, carrousels, Focus Candidat, UI
-    ├── storage.js      # Gestion du cache localStorage (TTL) et des favoris
-    ├── api-polls.js    # Récupération & regroupement des sondages + photos
-    └── api-news.js     # Agrégation des actualités politiques
+    ├── main.js         # Contrôleur principal, moyenne, carrousels et UI
+    ├── storage.js      # Gestion du cache localStorage (TTL)
+    └── api-polls.js    # Récupération & regroupement des sondages + portraits
 ```
 
 ---
@@ -60,7 +71,7 @@ Les données affichées proviennent exclusivement de sources ouvertes et publiqu
 
 - **Sondages d'intentions de vote** : Jeu de données ouvert *Sondax — Élection présidentielle 2027* hébergé sur [data.gouv.fr](https://www.data.gouv.fr/) et interrogé via l'API Tabulaire officielle (`tabular-api.data.gouv.fr`).
 - **Portraits des candidats** : Récupérés dynamiquement via l'[API REST de Wikipédia France](https://fr.wikipedia.org/api/rest_v1/).
-- **Actualités politiques** : Flux RSS de **Le Monde**, **Le Figaro** et **Franceinfo**, convertis en JSON via [rss2json](https://rss2json.com/).
+- **Kiosque médias** : Liens directs vers *Le Monde*, *Le Figaro*, *Franceinfo*, *Libération*, *BFMTV*, *LCI*, *Public Sénat*, *LCP*, *France Inter* et *France Culture*.
 - **Parrainages (à venir en 2027)** : Données officielles du Conseil constitutionnel publiées sur [data.gouv.fr](https://www.data.gouv.fr/).
 
 ---
@@ -71,7 +82,7 @@ Le projet utilisant les **modules ES6** (`<script type="module">`), il doit êtr
 
 ```bash
 # Cloner le dépôt
-git clone https://github.com/VOTRE-NOM-UTILISATEUR/elysee-2027.git
+git clone https://github.com/gvincenzi/elysee-2027.git
 cd elysee-2027
 
 # Lancer un serveur local (au choix) :
