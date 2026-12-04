@@ -50,6 +50,11 @@ function startCountdown() {
     elHours.textContent = String(Math.floor((d / 3600000) % 24)).padStart(2, '0');
     elMins.textContent = String(Math.floor((d / 60000) % 60)).padStart(2, '0');
     elSecs.textContent = String(Math.floor((d / 1000) % 60)).padStart(2, '0');
+
+    const daysStr = String(Math.floor(d / 86400000));
+    elDays.textContent = daysStr.padStart(3, '0');
+    const mobileBadge = document.getElementById('cd-mobile-days');
+    if (mobileBadge) mobileBadge.textContent = `J-${daysStr}`;
   };
 
   tick();
@@ -68,7 +73,9 @@ function initTheme() {
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
-  themeBtn.textContent = theme === 'light' ? '🌙 Sombre' : '☀️ Clair';
+  themeBtn.innerHTML = theme === 'light'
+    ? '🌙 <span class="btn-label">Sombre</span>'
+    : '☀️ <span class="btn-label">Clair</span>';
 }
 
 /* ==========================================
@@ -169,6 +176,26 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
         }).join('')}
       </div>
 
+      ${!isT1 && displayed.length >= 2 ? `
+        <div class="duel-mobile-box poll-slide-animate">
+          <div class="duel-names-row">
+            <div class="duel-cand-pill clickable" data-cand="${escapeHtml(displayed[0].name)}">
+              <div class="cand-avatar" data-cand="${escapeHtml(displayed[0].name)}" style="width:28px;height:28px;font-size:0.65rem;background:${getPartyColor(displayed[0].name)}">${escapeHtml(getInitials(displayed[0].name))}</div>
+              <span>${escapeHtml(displayed[0].name)}</span>
+            </div>
+            <span class="duel-vs">VS</span>
+            <div class="duel-cand-pill clickable" data-cand="${escapeHtml(displayed[1].name)}">
+              <div class="cand-avatar" data-cand="${escapeHtml(displayed[1].name)}" style="width:28px;height:28px;font-size:0.65rem;background:${getPartyColor(displayed[1].name)}">${escapeHtml(getInitials(displayed[1].name))}</div>
+              <span>${escapeHtml(displayed[1].name)}</span>
+            </div>
+          </div>
+          <div class="duel-split-bar">
+            <div class="duel-split-left" style="width:${displayed[0].score}%; background:${getPartyColor(displayed[0].name)};">${displayed[0].score.toFixed(0)}%</div>
+            <div class="duel-split-right" style="width:${displayed[1].score}%; background:${getPartyColor(displayed[1].name)};">${displayed[1].score.toFixed(0)}%</div>
+          </div>
+        </div>
+      ` : ''}
+
       ${isT1 && poll.candidates.length > 5 ? `
         <div class="poll-footer-actions">
           <span style="font-size:0.8rem;color:var(--text-muted);">Affichage : ${displayed.length} sur ${poll.candidates.length} personnalités testées</span>
@@ -205,7 +232,7 @@ function bindCarouselEvents(id, list, polls) {
 
   loadAvatarsInside(card);
 
-  card.querySelectorAll('.cand-avatar.clickable').forEach((avatar) => {
+  card.querySelectorAll('.clickable').forEach((avatar) => {
     avatar.addEventListener('click', () => {
       selectCandidate(avatar.dataset.cand, polls);
     });
@@ -380,6 +407,11 @@ async function selectCandidate(name, polls) {
   const pollsT1 = polls.filter((p) => !isSecondTour(p));
   const pollsT2 = polls.filter((p) => isSecondTour(p));
 
+  if (window.innerWidth <= 768) {
+    openDrawer('candidate', name);
+    return;
+  }
+
   const focusEl = document.getElementById('candidate-focus-card');
   if (focusEl) {
     focusEl.outerHTML = buildCandidateFocusHtml(name, pollsT1, pollsT2);
@@ -391,7 +423,6 @@ async function selectCandidate(name, polls) {
     }
   }
 
-  // Aggiorna il bordo attivo sugli avatar nei due caroselli
   pollsContainer.querySelectorAll('.rank-row').forEach((row) => {
     const cand = row.querySelector('.cand-avatar')?.dataset.cand || '';
     row.classList.toggle('selected-cand', cand.toLowerCase() === name.toLowerCase());
@@ -673,8 +704,9 @@ function renderAboutDrawer() {
   `;
 }
 
-function openDrawer(tab) {
+function openDrawer(tab, param = null) {
   currentDrawerTab = tab;
+  document.getElementById('mobile-home-btn')?.classList.remove('active');
   document.querySelectorAll('[data-drawer]').forEach((b) => {
     b.classList.toggle('active', b.dataset.drawer === tab);
   });
@@ -695,6 +727,18 @@ function openDrawer(tab) {
     drawerKicker.textContent = 'Transparence & Open Source';
     drawerTitle.textContent = 'À propos & Mentions légales';
     renderAboutDrawer();
+  } else if (tab === 'candidate' && param) {
+    drawerKicker.textContent = 'Focus Candidat';
+    drawerTitle.textContent = param;
+    const pollsT1 = pollsCache.filter((p) => !isSecondTour(p));
+    const pollsT2 = pollsCache.filter((p) => isSecondTour(p));
+    drawerBody.innerHTML = buildCandidateFocusHtml(param, pollsT1, pollsT2);
+    const avatarEl = drawerBody.querySelector('[data-focus-cand]');
+    if (avatarEl) {
+      fetchCandidatePhoto(param).then((imgUrl) => {
+        if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(param)}" />`;
+      });
+    }
   }
 
   drawer.classList.add('open');
@@ -710,6 +754,7 @@ function closeDrawer() {
   drawer.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   document.querySelectorAll('[data-drawer]').forEach((b) => b.classList.remove('active'));
+  document.getElementById('mobile-home-btn')?.classList.add('active');
 }
 
 /* ==========================================
