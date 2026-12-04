@@ -290,7 +290,7 @@
   flex-direction: column;
   gap: 1.25rem;
   flex: 1;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .focus-header { display: flex; align-items: center; gap: 1.25rem; }
@@ -380,4 +380,19 @@
   .focus-name { font-size: clamp(1.15rem, 2.1vh, 1.55rem); }
   .focus-stat-box { padding: clamp(0.55rem, 1.1vh, 0.9rem) 1rem; }
   .focus-stat-score { font-size: clamp(1.25rem, 2.3vh, 1.65rem); }
+}
+
+/* Quand la liste du 1er tour est dépliée (> 5 candidats), on évite d'étirer la colonne de droite */
+.polls-stack:has(#card-t1 .rank-row:nth-child(6)) {
+  align-items: start;
+}
+
+.polls-stack:has(#card-t1 .rank-row:nth-child(6)) .polls-right-col {
+  height: auto;
+  position: sticky;
+  top: 84px;
+}
+
+.polls-stack:has(#card-t1 .rank-row:nth-child(6)) .candidate-focus-card {
+  flex: none;
 }
