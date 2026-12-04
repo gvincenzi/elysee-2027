@@ -4,6 +4,15 @@
 }
 
 @media (max-width: 768px) {
+  /* Spazio di sicurezza per Notch / Dynamic Island in modalità App iOS */
+  .topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .drawer-header {
+    padding: calc(1.1rem + env(safe-area-inset-top)) 1.1rem 1.1rem;
+  }
+
   /* 1. Masque le bandeau défilant et le menu desktop */
   .ticker-wrap,
   .anchor-links,
