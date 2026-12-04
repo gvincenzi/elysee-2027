@@ -1,0 +1,23 @@
+{
+  "name": "Élysée 2027 — Observatoire de la campagne",
+  "short_name": "Élysée 2027",
+  "description": "Tableau de bord open source pour suivre la campagne présidentielle française de 2027.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070913",
+  "theme_color": "#070913",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

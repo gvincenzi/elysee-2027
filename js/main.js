@@ -1,6 +1,5 @@
 // js/main.js
 import { storage } from './storage.js';
-import { fetchCampaignNews } from './api-news.js';
 import { fetchLatestPolls, fetchCandidatePhoto } from './api-polls.js';
 
 const pollsContainer = document.getElementById('polls-container');
@@ -13,17 +12,14 @@ const favFilterBtn = document.getElementById('fav-filter-btn');
 const favCountEl = document.getElementById('fav-count');
 const themeBtn = document.getElementById('theme-btn');
 
-let newsCache = [];
 let pollsCache = [];
 let selectedPollIndex = 0;
 let showAllCandidates = false;
-let onlyFavorites = false;
-let searchQuery = '';
 let idxT1 = 0;
 let idxT2 = 0;
 let showAllT1 = false;
-let playT1 = true;
-let playT2 = true;
+let playT1 = false;
+let playT2 = false;
 let timerT1 = null;
 let timerT2 = null;
 let selectedCandidate = null;
@@ -118,12 +114,14 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
   const displayed = (isT1 && !showAll) ? poll.candidates.slice(0, 5) : poll.candidates;
   const maxVal = Math.max(...poll.candidates.map((c) => c.score), isT1 ? 35 : 60);
 
-  const subtitleParts = [
-    poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
-    poll.date ? `<span>Publié le <strong>${escapeHtml(poll.date)}</strong></span>` : '',
-    poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong></span>` : '',
-    poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
-  ].filter(Boolean);
+  const subtitleParts = poll.isAverage
+  ? [`<span>Calculée sur les <strong>${poll.sampleCount}</strong> derniers relevés du 1er tour</span>`]
+  : [
+      poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
+      poll.date ? `<span>Publié le <strong>${escapeHtml(poll.date)}</strong></span>` : '',
+      poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong></span>` : '',
+      poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
+    ].filter(Boolean);
 
   const dotsCount = Math.min(polls.length, 10);
 
@@ -279,7 +277,7 @@ function bindCarouselEvents(id, list, polls) {
 }
 
 function refreshSingleCarousel(id, polls) {
-  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT1 = getT1List(polls);
   const pollsT2 = polls.filter((p) => isSecondTour(p));
   const isT1 = id === 't1';
   const list = isT1 ? pollsT1 : pollsT2;
@@ -306,7 +304,7 @@ function setupAutoPlay(polls) {
   clearInterval(timerT1);
   clearInterval(timerT2);
 
-  const pollsT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT1 = getT1List(polls);
   const pollsT2 = polls.filter((p) => isSecondTour(p));
 
   if (playT1 && pollsT1.length > 1) {
@@ -321,6 +319,62 @@ function setupAutoPlay(polls) {
       idxT2 = (idxT2 + 1) % pollsT2.length;
       refreshSingleCarousel('t2', polls);
     }, 6000);
+  }
+}
+
+function renderPolls(polls) {
+  if (!polls.length) {
+    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;">Aucune donnée de sondage disponible.</div>`;
+    return;
+  }
+
+  const rawT1 = polls.filter((p) => !isSecondTour(p));
+  const pollsT1 = getT1List(polls);
+  const pollsT2 = polls.filter((p) => isSecondTour(p));
+
+  if (!selectedCandidate) {
+    selectedCandidate = pollsT1[0]?.candidates[0]?.name || pollsT2[0]?.candidates[0]?.name || null;
+  }
+
+  pollsContainer.innerHTML = `
+    <div class="polls-stack">
+      ${buildPollCarouselHtml({
+        id: 't1',
+        badge: '1er Tour • 18 Avril 2027',
+        title: 'Classement du 1er tour (Top 5)',
+        polls: pollsT1,
+        currentIndex: idxT1,
+        showAll: showAllT1,
+        isT1: true,
+        isPlaying: playT1,
+      })}
+      <div class="polls-right-col">
+        ${buildPollCarouselHtml({
+          id: 't2',
+          badge: '2nd Tour • 2 Mai 2027',
+          title: 'Duels testés au 2nd tour',
+          polls: pollsT2,
+          currentIndex: idxT2,
+          showAll: true,
+          isT1: false,
+          isPlaying: playT2,
+        })}
+        ${buildCandidateFocusHtml(selectedCandidate, rawT1, pollsT2)}
+      </div>
+    </div>
+  `;
+
+  bindCarouselEvents('t1', pollsT1, polls);
+  bindCarouselEvents('t2', pollsT2, polls);
+  setupAutoPlay(polls);
+
+  if (selectedCandidate) {
+    const avatarEl = document.querySelector('[data-focus-cand]');
+    if (avatarEl) {
+      fetchCandidatePhoto(selectedCandidate).then((imgUrl) => {
+        if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(selectedCandidate)}" />`;
+      });
+    }
   }
 }
 
@@ -351,6 +405,51 @@ function findBestResults(candidateName, pollsT1, pollsT2) {
 
   return { bestT1, bestT2 };
 }
+
+function computeT1Average(pollsT1) {
+  if (pollsT1.length < 2) return null;
+
+  const recent = pollsT1.slice(0, 10);
+  const stats = new Map();
+
+  for (const poll of recent) {
+    for (const c of poll.candidates) {
+      if (!stats.has(c.name)) stats.set(c.name, { sum: 0, count: 0 });
+      const entry = stats.get(c.name);
+      entry.sum += c.score;
+      entry.count += 1;
+    }
+  }
+
+  const candidates = Array.from(stats.entries())
+    .filter(([, s]) => s.count >= 2) // présent dans au moins 2 sondages
+    .map(([name, s]) => ({
+      name,
+      score: Math.round((s.sum / s.count) * 10) / 10,
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  if (candidates.length < 2) return null;
+
+  return {
+    id: 'average-t1',
+    isAverage: true,
+    sampleCount: recent.length,
+    institute: 'Moyenne des instituts',
+    date: recent[0]?.date || '',
+    tour: '1er tour',
+    hyp: '',
+    sample: '',
+    candidates,
+  };
+}
+
+function getT1List(polls) {
+  const rawT1 = polls.filter((p) => !isSecondTour(p));
+  const avg = computeT1Average(rawT1);
+  return avg ? [avg, ...rawT1] : rawT1;
+}
+
 
 function buildCandidateFocusHtml(candidateName, pollsT1, pollsT2) {
   if (!candidateName) return '';
@@ -429,64 +528,8 @@ async function selectCandidate(name, polls) {
   });
 }
 
-function renderPolls(polls) {
-  if (!polls.length) {
-    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;">Aucune donnée de sondage disponible.</div>`;
-    return;
-  }
-
-  const pollsT1 = polls.filter((p) => !isSecondTour(p));
-  const pollsT2 = polls.filter((p) => isSecondTour(p));
-
-  if (!selectedCandidate) {
-    selectedCandidate = pollsT1[0]?.candidates[0]?.name || pollsT2[0]?.candidates[0]?.name || null;
-  }
-
-  pollsContainer.innerHTML = `
-    <div class="polls-stack">
-      ${buildPollCarouselHtml({
-        id: 't1',
-        badge: '1er Tour • 18 Avril 2027',
-        title: 'Classement du 1er tour (Top 5)',
-        polls: pollsT1,
-        currentIndex: idxT1,
-        showAll: showAllT1,
-        isT1: true,
-        isPlaying: playT1,
-      })}
-      <div class="polls-right-col">
-        ${buildPollCarouselHtml({
-          id: 't2',
-          badge: '2nd Tour • 2 Mai 2027',
-          title: 'Duels testés au 2nd tour',
-          polls: pollsT2,
-          currentIndex: idxT2,
-          showAll: true,
-          isT1: false,
-          isPlaying: playT2,
-        })}
-        ${buildCandidateFocusHtml(selectedCandidate, pollsT1, pollsT2)}
-      </div>
-    </div>
-  `;
-
-  bindCarouselEvents('t1', pollsT1, polls);
-  bindCarouselEvents('t2', pollsT2, polls);
-  setupAutoPlay(polls);
-
-  // Carica la foto grande della scheda focus iniziale
-  if (selectedCandidate) {
-    const avatarEl = document.querySelector('[data-focus-cand]');
-    if (avatarEl) {
-      fetchCandidatePhoto(selectedCandidate).then((imgUrl) => {
-        if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(selectedCandidate)}" />`;
-      });
-    }
-  }
-}
-
 /* ==========================================
-   3. LIVE TICKER & DRAWER (NEWS / PARRAINAGES / AGENDA)
+   3. KIOSQUE & DRAWER (NEWS / PARRAINAGES / AGENDA)
    ========================================== */
 const drawer = document.getElementById('drawer');
 const drawerBackdrop = document.getElementById('drawer-backdrop');
@@ -497,102 +540,49 @@ const drawerClose = document.getElementById('drawer-close');
 
 let currentDrawerTab = null;
 
-function updateTicker(articles) {
-  const ticker = document.getElementById('live-ticker');
-  if (!articles.length) return;
-  const itemsHtml = articles.slice(0, 10).map((a) =>
-    `<a class="ticker-item" href="${escapeHtml(a.link)}" target="_blank" rel="noopener">• <strong>${escapeHtml(a.source)}</strong> : ${escapeHtml(a.title)}</a>`
-  ).join('');
-  ticker.innerHTML = itemsHtml + itemsHtml;
-}
+const KIOSQUE_GROUPS = [
+  {
+    category: 'Presse & Médias Nationaux',
+    links: [
+      { name: 'Le Monde', desc: 'Rubrique Politique & Élections', url: 'https://www.lemonde.fr/politique/' },
+      { name: 'Le Figaro', desc: 'Actualité politique française', url: 'https://www.lefigaro.fr/politique' },
+      { name: 'Franceinfo', desc: 'Fil politique en continu', url: 'https://www.francetvinfo.fr/politique/' },
+      { name: 'Libération', desc: 'Analyses et décryptages', url: 'https://www.liberation.fr/politique/' },
+    ],
+  },
+  {
+    category: 'Chaînes Parlementaires & TV',
+    links: [
+      { name: 'Public Sénat', desc: 'Débats, interviews & Parlement', url: 'https://www.publicsenat.fr/actualites/politique' },
+      { name: 'LCP — Assemblée nationale', desc: 'Émissions politiques & directs', url: 'https://lcp.fr/' },
+    ],
+  },
+  {
+    category: 'Radio & Podcasts Politiques',
+    links: [
+      { name: 'France Inter', desc: 'Le 7/10 & émissions politiques', url: 'https://www.radiofrance.fr/franceinter/politique' },
+      { name: 'France Culture', desc: 'Grands entretiens & analyses', url: 'https://www.radiofrance.fr/franceculture/politique' },
+    ],
+  },
+];
 
-function renderNewsCardsInside(containerEl) {
-  const sourceList = onlyFavorites ? storage.getBookmarks() : newsCache;
-  const favCount = document.getElementById('drawer-fav-count');
-  if (favCount) favCount.textContent = storage.getBookmarks().length;
-
-  const filtered = sourceList.filter((item) => {
-    if (!searchQuery) return true;
-    return `${item.title} ${item.source}`.toLowerCase().includes(searchQuery);
-  });
-
-  if (!filtered.length) {
-    containerEl.innerHTML = `<div class="glass-card" style="padding:2rem;text-align:center;color:var(--text-muted)">Aucun article trouvé.</div>`;
-    return;
-  }
-
-  containerEl.innerHTML = `<div class="news-bento">
-    ${filtered.map((item, idx) => {
-      const isHero = idx === 0 && !onlyFavorites && !searchQuery;
-      const dateStr = new Date(item.date).toLocaleDateString('fr-FR', {
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-      });
-      const saved = storage.isBookmarked(item.id);
-
-      return `
-        <article class="glass-card news-card ${isHero ? 'hero-article' : ''}">
-          ${item.image ? `
-            <div class="news-img-wrap">
-              <img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.parentElement.remove()">
-              <span class="media-pill">${escapeHtml(item.source)}</span>
+function renderKiosqueDrawer() {
+  drawerBody.innerHTML = KIOSQUE_GROUPS.map((group) => `
+    <div>
+      <div class="kiosque-section-title">${escapeHtml(group.category)}</div>
+      <div class="kiosque-grid">
+        ${group.links.map((item) => `
+          <a class="glass-card kiosque-card" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">
+            <div>
+              <div class="kiosque-name">${escapeHtml(item.name)}</div>
+              <div class="kiosque-desc">${escapeHtml(item.desc)}</div>
             </div>
-          ` : ''}
-          <div class="news-body">
-            <div class="news-meta">
-              ${isHero ? '<span class="tag-une">● À la Une</span>' : `<span>${escapeHtml(item.source)}</span>`}
-              <span>${dateStr}</span>
-            </div>
-            <h3><a href="${escapeHtml(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a></h3>
-            <div class="news-footer">
-              <button class="fav-btn ${saved ? 'saved' : ''}" data-id="${escapeHtml(item.id)}">
-                ${saved ? '★ Sauvegardé' : '☆ Lire plus tard'}
-              </button>
-              <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener" style="font-size:0.8rem;color:var(--text-muted);text-decoration:none;">Ouvrir ↗</a>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('')}
-  </div>`;
-
-  containerEl.querySelectorAll('.fav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const item = sourceList.find((i) => i.id === btn.dataset.id);
-      if (item) {
-        storage.toggleBookmark(item);
-        renderNewsCardsInside(containerEl);
-      }
-    });
-  });
-}
-
-function renderNewsDrawer() {
-  drawerBody.innerHTML = `
-    <div class="news-toolbar">
-      <div class="search-box" style="flex:1">
-        <span>🔍</span>
-        <input type="search" id="drawer-search-input" value="${escapeHtml(searchQuery)}" placeholder="Filtrer par candidat, média..." />
+            <span class="kiosque-arrow">↗</span>
+          </a>
+        `).join('')}
       </div>
-      <button class="filter-pill-btn ${onlyFavorites ? 'active' : ''}" id="drawer-fav-btn">
-        ⭐ Sauvegardés (<span id="drawer-fav-count">${storage.getBookmarks().length}</span>)
-      </button>
     </div>
-    <div id="drawer-news-list"></div>
-  `;
-
-  const listEl = document.getElementById('drawer-news-list');
-  renderNewsCardsInside(listEl);
-
-  document.getElementById('drawer-search-input').addEventListener('input', (e) => {
-    searchQuery = e.target.value.trim().toLowerCase();
-    renderNewsCardsInside(listEl);
-  });
-
-  document.getElementById('drawer-fav-btn').addEventListener('click', (e) => {
-    onlyFavorites = !onlyFavorites;
-    e.currentTarget.classList.toggle('active', onlyFavorites);
-    renderNewsCardsInside(listEl);
-  });
+  `).join('');
 }
 
 function renderParrainagesDrawer() {
@@ -689,7 +679,7 @@ function renderAboutDrawer() {
       <ul style="color:var(--text-muted); font-size:0.88rem; line-height:1.65; padding-left:1.15rem;">
         <li><strong>Sondages :</strong> Jeu de données ouvert <em>Sondax 2027</em> sur <a href="https://www.data.gouv.fr/" target="_blank" rel="noopener" style="color:#60a5fa;">data.gouv.fr</a> (API Tabulaire officielle).</li>
         <li><strong>Portraits des candidats :</strong> API REST publique de <a href="https://fr.wikipedia.org/" target="_blank" rel="noopener" style="color:#60a5fa;">Wikipédia France</a>.</li>
-        <li><strong>Actualités :</strong> Flux publics de <em>Le Monde</em>, <em>Le Figaro</em> et <em>Franceinfo</em> via <em>rss2json</em>.</li>
+        <li><strong>Kiosque presse :</strong> liens directs vers les rédactions nationales françaises.</li>
         <li><strong>Parrainages (à venir en 2027) :</strong> Publications officielles du Conseil constitutionnel sur <a href="https://www.data.gouv.fr/" target="_blank" rel="noopener" style="color:#60a5fa;">data.gouv.fr</a>.</li>
       </ul>
     </div>
@@ -712,9 +702,9 @@ function openDrawer(tab, param = null) {
   });
 
   if (tab === 'news') {
-    drawerKicker.textContent = 'Veille Médiatique';
-    drawerTitle.textContent = 'À la Une de la campagne';
-    renderNewsDrawer();
+    drawerKicker.textContent = 'Presse, TV & Radio';
+    drawerTitle.textContent = 'Kiosque Élysée 2027';
+    renderKiosqueDrawer();
   } else if (tab === 'parrainages') {
     drawerKicker.textContent = 'Conseil Constitutionnel';
     drawerTitle.textContent = 'Course aux 500 parrainages';
@@ -766,16 +756,6 @@ async function loadAllData() {
     renderPolls(pollsCache);
   } catch (err) {
     pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;color:var(--rouge)">Erreur sondages : ${escapeHtml(err.message)}</div>`;
-  }
-
-  try {
-    newsCache = await fetchCampaignNews();
-    updateTicker(newsCache);
-    if (currentDrawerTab === 'news') renderNewsDrawer();
-  } catch (err) {
-    if (currentDrawerTab === 'news') {
-      drawerBody.innerHTML = `<div class="glass-card" style="padding:2rem;color:var(--rouge)">Erreur actualités : ${escapeHtml(err.message)}</div>`;
-    }
   }
 }
 
