@@ -250,10 +250,10 @@
 /* Spazio di sicurezza per iOS quando l'app è aperta dalla Home Screen (PWA) */
 @media (display-mode: standalone) and (max-width: 768px) {
   .topbar {
-    padding-top: max(env(safe-area-inset-top), 54px);
+    padding-top: max(env(safe-area-inset-top), 64px);
   }
 
   .drawer-header {
-    padding-top: calc(max(env(safe-area-inset-top), 54px) + 0.85rem);
+    padding-top: calc(max(env(safe-area-inset-top), 64px) + 0.85rem);
   }
 }
