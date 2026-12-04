@@ -4,8 +4,13 @@
 }
 
 @media (max-width: 768px) {
-  /* Spazio di sicurezza base (Safari / Browser mobile) */
+  /* Topbar fixe sur mobile (évite le saut de position: sticky sur iOS) */
   .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 120;
     padding-top: env(safe-area-inset-top);
   }
 
@@ -29,9 +34,9 @@
     font-size: 0.9rem;
   }
 
-  /* 3. Conteneur avec espace pour la barre fixe du bas */
+  /* 3. Conteneur avec espace pour la topbar fixe en haut et la tab bar en bas */
   .page-container {
-    padding: 0.85rem 0.9rem calc(5.2rem + env(safe-area-inset-bottom));
+    padding: calc(4.3rem + env(safe-area-inset-top)) 0.9rem calc(5.2rem + env(safe-area-inset-bottom));
     gap: 1rem;
   }
 
@@ -251,6 +256,10 @@
 @media (display-mode: standalone) and (max-width: 768px) {
   .topbar {
     padding-top: max(env(safe-area-inset-top), 62px);
+  }
+
+  .page-container {
+    padding-top: calc(4.3rem + max(env(safe-area-inset-top), 62px));
   }
 
   .drawer-header {
