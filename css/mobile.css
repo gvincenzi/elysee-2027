@@ -3,6 +3,17 @@
   .polls-stack { grid-template-columns: 1fr; }
 }
 
+/* Spazio di sicurezza per iOS quando l'app è aperta dalla Home Screen (PWA) */
+@media (display-mode: standalone) and (max-width: 768px) {
+  .topbar {
+    padding-top: max(env(safe-area-inset-top), 52px);
+  }
+
+  .drawer-header {
+    padding-top: calc(max(env(safe-area-inset-top), 52px) + 0.85rem);
+  }
+}
+
 @media (max-width: 768px) {
   /* Spazio di sicurezza per Notch / Dynamic Island in modalità App iOS */
   .topbar {
