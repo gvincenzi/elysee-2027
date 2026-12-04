@@ -113,6 +113,28 @@
   margin-bottom: 1.25rem;
 }
 
+.latest-poll-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.latest-poll-badge strong {
+  color: var(--text);
+}
+
+.latest-poll-badge[hidden] {
+  display: none;
+}
+
 /* Barre de navigation mobile (masquée sur desktop) */
 .mobile-bottom-nav { display: none; }
 

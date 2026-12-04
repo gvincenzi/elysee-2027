@@ -77,6 +77,21 @@ function applyTheme(theme) {
 /* ==========================================
    2. SONDAGES : DERNIER SONDAGE & TOP 5
    ========================================== */
+
+function formatPollDate(rawDate) {
+  if (!rawDate) return '';
+  const hasTime = /\d{2}:\d{2}/.test(rawDate);
+  const parsed = new Date(rawDate);
+  if (isNaN(parsed.getTime())) return rawDate;
+
+  return parsed.toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    ...(hasTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+  });
+}
+
 function getPartyColor(name) {
   const n = name.toLowerCase();
   if (n.includes('le pen') || n.includes('bardella')) return '#0d378a';
@@ -109,16 +124,24 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
     `;
   }
 
+  const latestBadge = document.getElementById('latest-poll-date');
+  if (latestBadge && polls[0]?.date) {
+    latestBadge.innerHTML = `🕒 Dernier sondage : <strong>${escapeHtml(formatPollDate(polls[0].date))}</strong>`;
+    latestBadge.hidden = false;
+  }
+
   const safeIdx = Math.min(currentIndex, polls.length - 1);
   const poll = polls[safeIdx];
   const displayed = (isT1 && !showAll) ? poll.candidates.slice(0, 5) : poll.candidates;
   const maxVal = Math.max(...poll.candidates.map((c) => c.score), isT1 ? 35 : 60);
 
   const subtitleParts = poll.isAverage
-  ? [`<span>Calculée sur les <strong>${poll.sampleCount}</strong> derniers relevés du 1er tour</span>`]
-  : [
+  ? [`<span>Calculée sur les <strong>${poll.sampleCount}</strong> derniers relevés</span>`,
+        poll.date ? `<span>Dernier : <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
+      ].filter(Boolean)
+    : [
       poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
-      poll.date ? `<span>Publié le <strong>${escapeHtml(poll.date)}</strong></span>` : '',
+      poll.date ? `<span>Publié le <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
       poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong></span>` : '',
       poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
     ].filter(Boolean);
@@ -364,6 +387,13 @@ function renderPolls(polls) {
     </div>
   `;
 
+  const latestBadge = document.getElementById('latest-poll-date');
+  const latestDate = polls[0]?.lastModified || polls[0]?.date;
+  if (latestBadge && latestDate) {
+    latestBadge.innerHTML = `🕒 Mis à jour : <strong>${escapeHtml(formatPollDate(latestDate))}</strong>`;
+    latestBadge.hidden = false;
+  }
+
   bindCarouselEvents('t1', pollsT1, polls);
   bindCarouselEvents('t2', pollsT2, polls);
   setupAutoPlay(polls);
@@ -475,7 +505,7 @@ function buildCandidateFocusHtml(candidateName, pollsT1, pollsT2) {
           ${bestT1 ? `
             <span class="focus-stat-score">${bestT1.score.toFixed(1)}%</span>
             <span class="focus-stat-meta">
-              ${escapeHtml(bestT1.institute)}${bestT1.date ? ` • ${escapeHtml(bestT1.date)}` : ''}${bestT1.hyp ? ` (Scén. ${escapeHtml(bestT1.hyp)})` : ''}
+              ${escapeHtml(bestT1.institute)}${bestT1.date ? ` • ${escapeHtml(formatPollDate(bestT1.date))}` : ''}${bestT1.hyp ? ` (Scén. ${escapeHtml(bestT1.hyp)})` : ''}
             </span>
           ` : `
             <span class="focus-stat-score" style="font-size:1.2rem;color:var(--text-muted)">—</span>
@@ -489,7 +519,7 @@ function buildCandidateFocusHtml(candidateName, pollsT1, pollsT2) {
             <span class="focus-stat-score">${bestT2.score.toFixed(1)}%</span>
             <span class="focus-stat-meta">
               ${bestT2.opponent ? `Face à <strong>${escapeHtml(bestT2.opponent)}</strong>` : ''}
-              ${bestT2.institute ? `<br>${escapeHtml(bestT2.institute)}${bestT2.date ? ` • ${escapeHtml(bestT2.date)}` : ''}` : ''}
+              ${bestT2.institute ? `<br>${escapeHtml(bestT2.institute)}${bestT2.date ? ` • ${escapeHtml(formatPollDate(bestT2.date))}` : ''}` : ''}
             </span>
           ` : `
             <span class="focus-stat-score" style="font-size:1.2rem;color:var(--text-muted)">—</span>

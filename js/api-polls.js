@@ -117,6 +117,13 @@ export async function fetchLatestPolls() {
 
   const allRows = validJsons.flatMap((j) => j.data || []);
   const polls = groupPolls(allRows);
+  
+  // Ajoute la date/heure officielle de mise à jour data.gouv.fr si le sondage n'a pas de date
+  const lastModified = csvResource.last_modified || dataset.last_modified || '';
+  polls.forEach((p) => {
+    if (!p.date) p.date = lastModified;
+    p.lastModified = lastModified;
+  });
 
   if (polls.length > 0) {
     storage.setCache('polls_grouped_2027', polls, 360); // Cache 6h
