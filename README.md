@@ -12,6 +12,10 @@
   <a href="https://gvincenzi.github.io/elysee-2027/" target="_blank">
     <strong>🌐 Accéder au site en direct : gvincenzi.github.io/elysee-2027</strong>
   </a>
+  <br />
+  <a href="https://www.data.gouv.fr/reuses/elysee-2027" target="_blank">
+    🏛️ Réutilisation officielle sur data.gouv.fr
+  </a>
 </p>
 
 ---
