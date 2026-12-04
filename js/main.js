@@ -551,8 +551,10 @@ const KIOSQUE_GROUPS = [
     ],
   },
   {
-    category: 'Chaînes Parlementaires & TV',
+    category: 'Chaînes d’info & TV Parlementaires',
     links: [
+      { name: 'BFMTV', desc: 'Direct info & politique', url: 'https://www.bfmtv.com/politique/' },
+      { name: 'LCI (TF1 Info)', desc: 'Émissions, débats & analyses', url: 'https://www.tf1info.fr/politique/' },
       { name: 'Public Sénat', desc: 'Débats, interviews & Parlement', url: 'https://www.publicsenat.fr/actualites/politique' },
       { name: 'LCP — Assemblée nationale', desc: 'Émissions politiques & directs', url: 'https://lcp.fr/' },
     ],
@@ -571,15 +573,22 @@ function renderKiosqueDrawer() {
     <div>
       <div class="kiosque-section-title">${escapeHtml(group.category)}</div>
       <div class="kiosque-grid">
-        ${group.links.map((item) => `
-          <a class="glass-card kiosque-card" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">
-            <div>
-              <div class="kiosque-name">${escapeHtml(item.name)}</div>
-              <div class="kiosque-desc">${escapeHtml(item.desc)}</div>
-            </div>
-            <span class="kiosque-arrow">↗</span>
-          </a>
-        `).join('')}
+        ${group.links.map((item) => {
+          const domain = new URL(item.url).hostname;
+          const logoUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+          return `
+            <a class="glass-card kiosque-card" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">
+              <div class="kiosque-left">
+                <img class="kiosque-logo" src="${logoUrl}" alt="${escapeHtml(item.name)}" loading="lazy" onerror="this.style.display='none'" />
+                <div>
+                  <div class="kiosque-name">${escapeHtml(item.name)}</div>
+                  <div class="kiosque-desc">${escapeHtml(item.desc)}</div>
+                </div>
+              </div>
+              <span class="kiosque-arrow">↗</span>
+            </a>
+          `;
+        }).join('')}
       </div>
     </div>
   `).join('');
