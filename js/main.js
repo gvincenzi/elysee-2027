@@ -647,7 +647,7 @@ function renderAboutDrawer() {
         Son code source est librement accessible et réutilisable sous <strong>licence MIT</strong>.
       </p>
       <div style="display:flex; flex-wrap:wrap; gap:0.6rem; margin-top:0.25rem;">
-        <a href="https://github.com/VOTRE-NOM-UTILISATEUR/elysee-2027" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none; flex:0 1 auto;">
+        <a href="https://github.com/gvincenzi/elysee-2027" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none; flex:0 1 auto;">
           💻 Code source sur GitHub ↗
         </a>
       </div>
