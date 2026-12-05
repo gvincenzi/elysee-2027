@@ -113,6 +113,13 @@ function isSecondTour(poll) {
   return /2|second/i.test(poll.tour || '') || poll.candidates.length === 2;
 }
 
+function getMarginOfError(sample) {
+  const n = parseInt(sample, 10);
+  if (!n || n <= 0) return '';
+  const margin = (98 / Math.sqrt(n)).toFixed(1);
+  return `±${margin} pts`;
+}
+
 function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll, isT1, isPlaying }) {
   if (!polls.length) {
     return `
@@ -135,16 +142,19 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
   const displayed = (isT1 && !showAll) ? poll.candidates.slice(0, 5) : poll.candidates;
   const maxVal = Math.max(...poll.candidates.map((c) => c.score), isT1 ? 35 : 60);
 
+  const margin = getMarginOfError(poll.sample);
+
   const subtitleParts = poll.isAverage
-  ? [`<span>Calculée sur les <strong>${poll.sampleCount}</strong> derniers relevés</span>`,
-        poll.date ? `<span>Dernier : <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
+    ? [
+        `<span>Calculée sur les <strong>${poll.sampleCount}</strong> derniers relevés</span>`,
+        poll.date ? `<span>Dernier relevé : <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
       ].filter(Boolean)
     : [
-      poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
-      poll.date ? `<span>Publié le <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
-      poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong></span>` : '',
-      poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
-    ].filter(Boolean);
+        poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
+        poll.date ? `<span>Publié le <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
+        poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong>${margin ? ` (${margin})` : ''}</span>` : '',
+        poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
+      ].filter(Boolean);
 
   const dotsCount = Math.min(polls.length, 10);
 
@@ -388,9 +398,9 @@ function renderPolls(polls) {
   `;
 
   const latestBadge = document.getElementById('latest-poll-date');
-  const latestDate = polls[0]?.lastModified || polls[0]?.date;
+  const latestDate = polls[0]?.date || polls[0]?.lastModified;
   if (latestBadge && latestDate) {
-    latestBadge.innerHTML = `🕒 Mis à jour : <strong>${escapeHtml(formatPollDate(latestDate))}</strong>`;
+    latestBadge.innerHTML = `🕒 Dernier sondage : <strong>${escapeHtml(formatPollDate(latestDate))}</strong>`;
     latestBadge.hidden = false;
   }
 

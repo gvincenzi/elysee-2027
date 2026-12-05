@@ -27,12 +27,12 @@ function groupPolls(rows) {
   const keys = Object.keys(rows[0]).filter((k) => !k.startsWith('__'));
 
   const colCand = findCol(keys, ['candidat', 'nom_candidat', 'personnalite', 'nom']);
-  const colScore = findCol(keys, ['intention', 'intentions', 'score', 'pourcentage', 'pct', 'voix', 'resultat']);
+  const colScore = findCol(keys, ['score', 'intention', 'intentions', 'pourcentage', 'pct', 'voix', 'resultat']);
   const colInst = findCol(keys, ['institut', 'nom_institut', 'organisme', 'source']);
-  const colDate = findCol(keys, ['fin_enquete', 'date_fin', 'date_publication', 'date']);
+  const colDate = findCol(keys, ['terrain_fin', 'fin_enquete', 'date_fin', 'date_publication', 'terrain_debut', 'date']);
   const colTour = findCol(keys, ['tour', 'scrutin']);
-  const colHyp = findCol(keys, ['hypothese', 'configuration', 'scenario', 'poll_id', 'id_sondage', 'vague']);
-  const colSample = findCol(keys, ['echantillon', 'taille']);
+  const colHyp = findCol(keys, ['configuration', 'hypothese', 'scenario']);
+  const colSample = findCol(keys, ['echantillon_configuration', 'echantillon', 'taille']);
 
   if (!colCand || !colScore) return [];
 
@@ -118,10 +118,8 @@ export async function fetchLatestPolls() {
   const allRows = validJsons.flatMap((j) => j.data || []);
   const polls = groupPolls(allRows);
   
-  // Ajoute la date/heure officielle de mise à jour data.gouv.fr si le sondage n'a pas de date
   const lastModified = csvResource.last_modified || dataset.last_modified || '';
   polls.forEach((p) => {
-    if (!p.date) p.date = lastModified;
     p.lastModified = lastModified;
   });
 
