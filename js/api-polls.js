@@ -33,6 +33,7 @@ function groupPolls(rows) {
   const colTour = findCol(keys, ['tour', 'scrutin']);
   const colHyp = findCol(keys, ['configuration', 'hypothese', 'scenario']);
   const colSample = findCol(keys, ['echantillon_configuration', 'echantillon', 'taille']);
+  const colUrl = findCol(keys, ['url_source', 'notice', 'lien']);
 
   if (!colCand || !colScore) return [];
 
@@ -62,6 +63,7 @@ function groupPolls(rows) {
         hyp,
         sample,
         candidates: [],
+        urlSource: colUrl ? String(row[colUrl] ?? '').trim() : '',
       });
     }
 

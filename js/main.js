@@ -150,7 +150,7 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
         poll.date ? `<span>Dernier relevé : <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
       ].filter(Boolean)
     : [
-        poll.institute ? `<span>Institut : <strong>${escapeHtml(poll.institute)}</strong></span>` : '',
+        poll.institute ? `<span>Institut : <button type="button" class="institute-btn" data-institute="${escapeHtml(poll.institute)}" title="Voir la fiche de l'institut">${escapeHtml(poll.institute)}</button></span>`: '',
         poll.date ? `<span>Publié le <strong>${escapeHtml(formatPollDate(poll.date))}</strong></span>` : '',
         poll.sample ? `<span>Échantillon : <strong>${escapeHtml(poll.sample)} pers.</strong>${margin ? ` (${margin})` : ''}</span>` : '',
         poll.hyp ? `<span>Scénario : <strong>${escapeHtml(poll.hyp)}</strong></span>` : '',
@@ -307,6 +307,11 @@ function bindCarouselEvents(id, list, polls) {
       refreshSingleCarousel('t1', polls);
     });
   }
+
+  // Instituti
+  card.querySelectorAll('.institute-btn').forEach((btn) => {
+    btn.addEventListener('click', () => openDrawer('institute', btn.dataset.institute));
+  });
 }
 
 function refreshSingleCarousel(id, polls) {
@@ -569,7 +574,7 @@ async function selectCandidate(name, polls) {
 }
 
 /* ==========================================
-   3. KIOSQUE & DRAWER (NEWS / PARRAINAGES / AGENDA)
+   3. KIOSQUE & DRAWER (NEWS / PARRAINAGES / AGENDA / INSTITUS)
    ========================================== */
 const drawer = document.getElementById('drawer');
 const drawerBackdrop = document.getElementById('drawer-backdrop');
@@ -607,6 +612,151 @@ const KIOSQUE_GROUPS = [
     ],
   },
 ];
+
+const INSTITUTES_INFO = {
+  ifop: {
+    fullName: 'Ifop (Institut français d’opinion publique)',
+    founded: 'Fondé en 1938 (plus ancien institut français)',
+    sponsors: 'LCI, Le Figaro, Sud Radio, L’Opinion',
+    method: 'Questionnaires en ligne sur panel représentatif (méthode des quotas) et entretiens téléphoniques.',
+    url: 'https://www.ifop.com/',
+  },
+  opinionway: {
+    fullName: 'OpinionWay',
+    founded: 'Fondé en 2000',
+    sponsors: 'CNews, Les Échos, Radio Classique, Le Journal du Dimanche',
+    method: 'Enquêtes auto-administrées en ligne sur échantillon représentatif (méthode des quotas).',
+    url: 'https://www.opinion-way.com/',
+  },
+  ipsos: {
+    fullName: 'Ipsos BVA',
+    founded: 'Fondé en 1975',
+    sponsors: 'Le Parisien',
+    method: 'Panel en ligne et/ou téléphone, redressé selon la méthode des quotas INSEE.',
+    url: 'https://www.ipsos.com/fr-fr',
+  },
+  elabe: {
+    fullName: 'Elabe',
+    founded: 'Fondé en 2015',
+    sponsors: 'BFMTV, La Tribune Dimanche',
+    method: 'Questionnaires auto-administrés en ligne auprès d’un panel national représentatif.',
+    url: 'https://elabe.fr/',
+  },
+  cluster17: {
+    fullName: 'Cluster17',
+    founded: 'Fondé en 2020',
+    sponsors: 'Politico, Le Point, Le Grand Continent',
+    method: 'Sondages en ligne segmentés par clusters sociopolitiques et méthode des quotas.',
+    url: 'https://cluster17.com/',
+  },
+  harris: {
+    fullName: 'Toluna Harris Interactive',
+    founded: 'Présent en France depuis 1998',
+    sponsors: 'M6, RTL, L’Express',
+    method: 'Enquêtes en ligne sur panel propriétaire (méthode des quotas).',
+    url: 'https://harris-interactive.fr/',
+  },
+  yougov: {
+    fullName: 'YouGov France',
+    founded: 'Fondé en 2000 (Royaume-Uni)',
+    sponsors: 'Le HuffPost',
+    method: 'Panel en ligne propriétaire avec redressement par quotas et modélisation.',
+    url: 'https://fr.yougov.com/',
+  },
+  odoxa: {
+    fullName: 'Odoxa',
+    founded: 'Fondé en 2014',
+    sponsors: 'Public Sénat, Le Nouvel Obs, Presse régionale, Mascaret',
+    method: 'Enquêtes par Internet sur échantillons représentatifs (méthode des quotas).',
+    url: 'https://www.odoxa.fr/',
+  },
+  verian: {
+    fullName: 'Verian (ex-Kantar Public)',
+    founded: 'Institut d’études politiques et sociales',
+    sponsors: 'L’Hémicycle',
+    method: 'Enquêtes sur échantillon représentatif selon la méthode des quotas.',
+    url: 'https://www.veriangroup.com/',
+  },
+};
+
+function getInstituteMeta(name) {
+  const n = (name || '').toLowerCase();
+  const key = Object.keys(INSTITUTES_INFO).find((k) => n.includes(k));
+  return key
+    ? INSTITUTES_INFO[key]
+    : {
+        fullName: name,
+        founded: 'Institut de sondage politique',
+        sponsors: 'Médias nationaux et presse spécialisée',
+        method: 'Enquête d’opinion soumise au contrôle de la Commission des sondages (méthode des quotas).',
+        url: 'https://sondax.fr/instituts.html',
+      };
+}
+
+function renderInstituteDrawer(instituteName) {
+  const info = getInstituteMeta(instituteName);
+  const matching = pollsCache.filter(
+    (p) => !p.isAverage && p.institute.toLowerCase() === instituteName.toLowerCase()
+  );
+
+  // Nombre d'enquêtes distinctes (par date + institut)
+  const uniqueDates = new Set(matching.map((p) => p.date).filter(Boolean));
+  const samples = matching.map((p) => parseInt(p.sample, 10)).filter((n) => !isNaN(n) && n > 0);
+  const avgSample = samples.length
+    ? Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)
+    : null;
+  const avgMargin = avgSample ? getMarginOfError(avgSample) : '—';
+  const latestPoll = matching[0];
+  const latestNotice = matching.find((p) => p.urlSource)?.urlSource;
+
+  drawerBody.innerHTML = `
+    <div class="glass-card" style="padding:1.4rem; display:flex; flex-direction:column; gap:0.7rem;">
+      <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:#60a5fa; font-weight:700;">
+        ${escapeHtml(info.founded)}
+      </div>
+      <h3 style="font-family:var(--font-serif); font-size:1.35rem;">${escapeHtml(info.fullName)}</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.55;">
+        <strong>Principaux commanditaires :</strong> <span style="color:var(--text);">${escapeHtml(info.sponsors)}</span>
+      </p>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.55;">
+        <strong>Méthodologie habituelle :</strong> ${escapeHtml(info.method)}
+      </p>
+    </div>
+
+    <div class="focus-stats-grid">
+      <div class="focus-stat-box">
+        <span class="focus-stat-label">Relevés récents suivis</span>
+        <span class="focus-stat-score">${uniqueDates.size || matching.length}</span>
+        <span class="focus-stat-meta">${matching.length} configurations testées (1er & 2nd tour)</span>
+      </div>
+      <div class="focus-stat-box">
+        <span class="focus-stat-label">Échantillon moyen</span>
+        <span class="focus-stat-score">${avgSample ? `${avgSample}` : '—'}</span>
+        <span class="focus-stat-meta">Marge d'erreur moyenne : <strong>${escapeHtml(avgMargin)}</strong></span>
+      </div>
+    </div>
+
+    <div class="glass-card" style="padding:1.25rem 1.4rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; justify-content:space-between;">
+      <div style="font-size:0.85rem; color:var(--text-muted);">
+        Dernier relevé : <strong style="color:var(--text);">${latestPoll?.date ? escapeHtml(formatPollDate(latestPoll.date)) : '—'}</strong>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:0.6rem;">
+        ${latestNotice ? `
+          <a href="${escapeHtml(latestNotice)}" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none;">
+            📄 Dernière notice officielle ↗
+          </a>
+        ` : ''}
+        <a href="${escapeHtml(info.url)}" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none;">
+          🌐 Site officiel ↗
+        </a>
+        <a href="https://sondax.fr/instituts.html" target="_blank" rel="noopener" class="action-btn" style="text-decoration:none;">
+          📊 Historique Sondax ↗
+        </a>
+      </div>
+    </div>
+  `;
+}
+
 
 function renderKiosqueDrawer() {
   drawerBody.innerHTML = KIOSQUE_GROUPS.map((group) => `
@@ -769,6 +919,10 @@ function openDrawer(tab, param = null) {
     drawerKicker.textContent = 'Transparence & Open Source';
     drawerTitle.textContent = 'À propos & Mentions légales';
     renderAboutDrawer();
+  } else if (tab === 'institute' && param) {
+    drawerKicker.textContent = 'Institut de sondage';
+    drawerTitle.textContent = param;
+    renderInstituteDrawer(param);
   } else if (tab === 'candidate' && param) {
     drawerKicker.textContent = 'Focus Candidat';
     drawerTitle.textContent = param;
