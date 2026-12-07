@@ -19,11 +19,11 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./css/base.css?v=1" />
-  <link rel="stylesheet" href="./css/layout.css?v=3" />
+  <link rel="stylesheet" href="./css/layout.css?v=5" />
   <link rel="stylesheet" href="./css/countdown.css?v=1" />
   <link rel="stylesheet" href="./css/polls.css?v=4" />
   <link rel="stylesheet" href="./css/drawer.css?v=3" />
-  <link rel="stylesheet" href="./css/mobile.css?v=7" />
+  <link rel="stylesheet" href="./css/mobile.css?v=9" />
 </head>
 <body>
   <div class="aurora-bg">
@@ -109,7 +109,13 @@
           <div class="kicker">Baromètre Élysée 2027 • Open Data</div>
           <h1 class="section-title">Intentions de vote & duels</h1>
         </div>
-        <span class="latest-poll-badge" id="latest-poll-date" hidden></span>
+        <div class="section-head-actions">
+          <label class="history-control" title="Choisir la date de début des sondages chargés">
+            <span>📅 Période depuis le</span>
+            <input type="date" id="history-since-date" min="2026-02-01" aria-label="Date de début de l'historique" />
+          </label>
+          <span class="latest-poll-badge" id="latest-poll-date" hidden></span>
+        </div>
       </div>
       <div id="polls-container">
         <div class="skeleton" style="height:420px"></div>
@@ -162,6 +168,6 @@
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
 
-  <script type="module" src="./js/main.js?v=2"></script>
+  <script type="module" src="./js/main.js?v=3"></script>
 </body>
 </html>

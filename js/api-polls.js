@@ -94,9 +94,14 @@ function groupPolls(rows) {
   return polls;
 }
 
-export async function fetchLatestPolls() {
-  const cached = storage.getCache('polls_grouped_2027');
-  if (cached) return cached;
+export async function fetchLatestPolls(sinceDate = '') {
+  const cached = storage.getCache('polls_2027_since');
+  // Si on a déjà en cache depuis une date plus ancienne ou égale, on filtre simplement en mémoire
+  if (cached && (!sinceDate || (cached.sinceDate && cached.sinceDate <= sinceDate))) {
+    return sinceDate
+      ? cached.polls.filter((p) => !p.date || p.date >= sinceDate)
+      : cached.polls;
+  }
 
   const metaRes = await fetch(`https://www.data.gouv.fr/api/1/datasets/${DATASET_SLUG}/`);
   if (!metaRes.ok) throw new Error('Impossible de joindre data.gouv.fr');
@@ -105,30 +110,52 @@ export async function fetchLatestPolls() {
   const csvResource = dataset.resources.find((r) => r.format === 'csv');
   if (!csvResource) throw new Error('Ressource CSV introuvable');
 
-   // On récupère 4 pages de 50 lignes en parallèle (limite max = 50 par requête sur tabular-api)
-  const pages = [1, 2, 3, 4];
-  const responses = await Promise.all(
-    pages.map((page) =>
-      fetch(`https://tabular-api.data.gouv.fr/api/resources/${csvResource.id}/data/?page=${page}&page_size=50`)
-    )
-  );
+  const allRows = [];
+  const maxPages = 30; // Garde-fou (1500 lignes max)
+  const batchSize = 3; // 3 pages en parallèle à la fois
 
-  const validJsons = await Promise.all(
-    responses.filter((r) => r.ok).map((r) => r.json())
-  );
+  for (let startPage = 1; startPage <= maxPages; startPage += batchSize) {
+    const batch = Array.from({ length: batchSize }, (_, i) => startPage + i);
+    const responses = await Promise.all(
+      batch.map((page) =>
+        fetch(`https://tabular-api.data.gouv.fr/api/resources/${csvResource.id}/data/?page=${page}&page_size=50`)
+      )
+    );
 
-  const allRows = validJsons.flatMap((j) => j.data || []);
-  const polls = groupPolls(allRows);
-  
+    const jsons = await Promise.all(
+      responses.filter((r) => r.ok).map((r) => r.json())
+    );
+
+    const batchRows = jsons.flatMap((j) => j.data || []);
+    if (!batchRows.length) break;
+
+    allRows.push(...batchRows);
+
+    // Vérifie si on a atteint la date de début demandée ou la fin du fichier
+    const hasNext = jsons[jsons.length - 1]?.links?.next;
+    const batchDates = batchRows
+      .map((r) => r.terrain_fin || r.terrain_debut || r.date)
+      .filter(Boolean);
+    const oldestInBatch = batchDates.length ? batchDates.sort()[0] : '';
+
+    if (!hasNext || (sinceDate && oldestInBatch && oldestInBatch < sinceDate)) {
+      break;
+    }
+  }
+
+  let polls = groupPolls(allRows);
   const lastModified = csvResource.last_modified || dataset.last_modified || '';
   polls.forEach((p) => {
     p.lastModified = lastModified;
   });
 
   if (polls.length > 0) {
-    storage.setCache('polls_grouped_2027', polls, 360); // Cache 6h
+    storage.setCache('polls_2027_since', { sinceDate, polls }, 360); // Cache 6h
   }
-  return polls;
+
+  return sinceDate
+    ? polls.filter((p) => !p.date || p.date >= sinceDate)
+    : polls;
 }
 
 /**

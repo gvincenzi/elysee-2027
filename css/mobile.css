@@ -14,21 +14,55 @@
     padding-top: env(safe-area-inset-top);
   }
 
-  /* 1. Masque le bandeau défilant et le menu desktop */
+   /* 1. Masque le menu desktop, le titre et le badge, mais garde le sélecteur de date */
   .ticker-wrap,
   .anchor-links,
-  .section-head {
+  .section-head > div:first-child,
+  .latest-poll-badge {
     display: none !important;
   }
 
-  /* 2. Topbar minimaliste façon App */
-  .topbar-inner {
-    padding: 0.65rem 1rem;
+  .section-head {
+    display: flex;
+    margin-bottom: 0.75rem;
   }
 
-  .brand-name { font-size: 1.15rem; }
+  .section-head-actions {
+    width: 100%;
+  }
 
-  .action-btn .btn-label { display: none; }
+  .history-control {
+    width: 100%;
+    justify-content: space-between;
+    padding: 0.5rem 0.9rem;
+    border-radius: 12px;
+  }
+
+    /* 2. Topbar minimaliste façon App (toujours sur 1 ligne) */
+  .topbar-inner {
+    padding: 0.65rem 1rem;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .brand {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .brand-name {
+    font-size: 1.1rem;
+    white-space: nowrap;
+  }
+
+  .topbar-right {
+    flex-shrink: 0;
+  }
+
+  .action-btn .btn-label {
+    display: none !important;
+  }
+
   .action-btn {
     padding: 0.42rem 0.6rem;
     font-size: 0.9rem;

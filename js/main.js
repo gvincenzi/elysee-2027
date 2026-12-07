@@ -1,6 +1,6 @@
 // js/main.js
 import { storage } from './storage.js';
-import { fetchLatestPolls, fetchCandidatePhoto } from './api-polls.js';
+import { fetchLatestPolls, fetchCandidatePhoto } from './api-polls.js?v=2';
 
 const pollsContainer = document.getElementById('polls-container');
 const newsContainer = document.getElementById('news-container');
@@ -129,12 +129,6 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
         <p style="color:var(--text-muted);margin-top:0.75rem;">Aucun sondage disponible pour ce tour.</p>
       </div>
     `;
-  }
-
-  const latestBadge = document.getElementById('latest-poll-date');
-  if (latestBadge && polls[0]?.date) {
-    latestBadge.innerHTML = `🕒 Dernier sondage : <strong>${escapeHtml(formatPollDate(polls[0].date))}</strong>`;
-    latestBadge.hidden = false;
   }
 
   const safeIdx = Math.min(currentIndex, polls.length - 1);
@@ -361,9 +355,18 @@ function setupAutoPlay(polls) {
 }
 
 function renderPolls(polls) {
+  const latestBadge = document.getElementById('latest-poll-date');
+
   if (!polls.length) {
-    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;">Aucune donnée de sondage disponible.</div>`;
+    if (latestBadge) latestBadge.hidden = true;
+    pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;">Aucun sondage disponible depuis cette date.</div>`;
     return;
+  }
+
+  const latestDate = polls[0]?.date || polls[0]?.lastModified;
+  if (latestBadge && latestDate) {
+    latestBadge.innerHTML = `🕒 Dernier sondage : <strong>${escapeHtml(formatPollDate(latestDate))}</strong>`;
+    latestBadge.hidden = false;
   }
 
   const rawT1 = polls.filter((p) => !isSecondTour(p));
@@ -402,13 +405,6 @@ function renderPolls(polls) {
     </div>
   `;
 
-  const latestBadge = document.getElementById('latest-poll-date');
-  const latestDate = polls[0]?.date || polls[0]?.lastModified;
-  if (latestBadge && latestDate) {
-    latestBadge.innerHTML = `🕒 Dernier sondage : <strong>${escapeHtml(formatPollDate(latestDate))}</strong>`;
-    latestBadge.hidden = false;
-  }
-
   bindCarouselEvents('t1', pollsT1, polls);
   bindCarouselEvents('t2', pollsT2, polls);
   setupAutoPlay(polls);
@@ -419,6 +415,16 @@ function renderPolls(polls) {
       fetchCandidatePhoto(selectedCandidate).then((imgUrl) => {
         if (imgUrl) avatarEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(selectedCandidate)}" />`;
       });
+    }
+  }
+
+  if (sinceInput && polls[0]?.date) {
+    const maxDate = String(polls[0].date).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(maxDate)) {
+      sinceInput.max = maxDate;
+      if (sinceInput.value > maxDate) {
+        sinceInput.value = maxDate;
+      }
     }
   }
 }
@@ -454,10 +460,9 @@ function findBestResults(candidateName, pollsT1, pollsT2) {
 function computeT1Average(pollsT1) {
   if (pollsT1.length < 2) return null;
 
-  const recent = pollsT1.slice(0, 10);
   const stats = new Map();
 
-  for (const poll of recent) {
+  for (const poll of pollsT1) {
     for (const c of poll.candidates) {
       if (!stats.has(c.name)) stats.set(c.name, { sum: 0, count: 0 });
       const entry = stats.get(c.name);
@@ -467,7 +472,7 @@ function computeT1Average(pollsT1) {
   }
 
   const candidates = Array.from(stats.entries())
-    .filter(([, s]) => s.count >= 2) // présent dans au moins 2 sondages
+    .filter(([, s]) => s.count >= 2)
     .map(([name, s]) => ({
       name,
       score: Math.round((s.sum / s.count) * 10) / 10,
@@ -479,9 +484,9 @@ function computeT1Average(pollsT1) {
   return {
     id: 'average-t1',
     isAverage: true,
-    sampleCount: recent.length,
+    sampleCount: pollsT1.length,
     institute: 'Moyenne des instituts',
-    date: recent[0]?.date || '',
+    date: pollsT1[0]?.date || '',
     tour: '1er tour',
     hyp: '',
     sample: '',
@@ -956,9 +961,32 @@ function closeDrawer() {
 /* ==========================================
    4. CHARGEMENT INITIAL & ÉVÉNEMENTS
    ========================================== */
+   
+function getDefaultSinceDate() {
+  const d = new Date();
+  d.setDate(d.getDate() - 7);
+  return d.toISOString().slice(0, 10);
+}
+
+let sinceDate = getDefaultSinceDate();
+
+const sinceInput = document.getElementById('history-since-date');
+if (sinceInput) {
+  sinceInput.max = new Date().toISOString().slice(0, 10);
+  sinceInput.value = sinceDate;
+  sinceInput.addEventListener('change', (e) => {
+    if (!e.target.value) return;
+    sinceDate = e.target.value;
+    pollsContainer.innerHTML = `<div class="skeleton" style="height:420px"></div>`;
+    loadAllData();
+  });
+}
+
 async function loadAllData() {
   try {
-    pollsCache = await fetchLatestPolls();
+    pollsCache = await fetchLatestPolls(sinceDate);
+    idxT1 = 0;
+    idxT2 = 0;
     renderPolls(pollsCache);
   } catch (err) {
     pollsContainer.innerHTML = `<div class="glass-card" style="padding:2rem;color:var(--rouge)">Erreur sondages : ${escapeHtml(err.message)}</div>`;

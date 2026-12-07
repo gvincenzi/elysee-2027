@@ -26,8 +26,11 @@ Conçu sans base de données ni serveur backend, le projet s'appuie exclusivemen
 
 - **Compte à rebours en direct** jusqu'au 1er tour (18 avril 2027) et repères du 2nd tour (2 mai 2027).
 - **Baromètre des sondages (1er & 2nd tour)** :
-  - **Moyenne des instituts** calculée automatiquement sur les derniers relevés du 1er tour et affichée dès l'ouverture.
-  - Carrousels manuels (avec option *Play / Pause* pour le défilement automatique) présentant le Top 5 au 1er tour (extensible à toutes les personnalités testées) et les duels du 2nd tour.
+  - **Sélecteur de période dynamique** (« Période depuis le ») permettant de remonter dans l'historique des sondages (réinitialisé sur les 7 derniers jours à chaque ouverture et borné à la date du dernier relevé disponible).
+  - **Moyenne des instituts (1er tour)** calculée automatiquement sur l'ensemble des sondages de la période sélectionnée.
+  - Carrousels interactifs (avec option *Play / Pause*) présentant le Top 5 au 1er tour (extensible à toutes les personnalités testées) et les duels du 2nd tour.
+  - **Précision statistique** : dates réelles de terrain (`terrain_fin`) et calcul automatique de la marge d'erreur (indice de confiance à 95 %) d'après la taille de l'échantillon.
+  - **Fiches détaillées des instituts** : cliquez sur le nom d'un institut pour consulter ses principaux commanditaires, sa méthodologie, ses statistiques sur la période et le lien vers sa notice officielle.
   - **Focus Candidat interactif** : cliquez sur n'importe quel portrait pour afficher ses meilleurs scores enregistrés au 1er et au 2nd tour.
 - **Panneau latéral (Drawer Glassmorphism)** accessible depuis la barre de navigation (et barre dédiée en bas sur mobile) :
   - **Kiosque** : accès direct avec logos aux rubriques politiques des principaux médias nationaux (Presse, Chaînes d'info & TV parlementaires, Radio & Podcasts).
@@ -56,15 +59,15 @@ Conçu sans base de données ni serveur backend, le projet s'appuie exclusivemen
 ├── icon-180.png        # Icône iOS / Apple Touch Icon
 ├── css/
 │   ├── base.css        # Variables de thèmes, typographie, fond Aurora
-│   ├── layout.css      # Topbar sticky et conteneur principal adaptatif
+│   ├── layout.css      # Topbar sticky, sélecteur de période et conteneur adaptatif
 │   ├── countdown.css   # Section Hero Countdown tricolore
 │   ├── polls.css       # Carrousels 1er/2nd tour, barres et Focus Candidat
-│   ├── drawer.css      # Panneau latéral, Kiosque, Parrainages et Agenda
+│   ├── drawer.css      # Panneau latéral, Kiosque, Fiches instituts, Parrainages et Agenda
 │   └── mobile.css      # Ergonomie dédiée aux écrans mobiles (< 768px)
 └── js/
     ├── main.js         # Contrôleur principal, moyenne, carrousels et UI
     ├── storage.js      # Gestion du cache localStorage (TTL)
-    └── api-polls.js    # Récupération & regroupement des sondages + portraits
+    └── api-polls.js    # Chargement progressif par date, regroupement & portraits
 ```
 
 ---
