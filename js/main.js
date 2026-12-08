@@ -1008,6 +1008,81 @@ document.getElementById('refresh-btn').addEventListener('click', () => {
   loadAllData();
 });
 
+/* ==========================================
+   5. PARTAGE INTELLIGENT (MOBILE NATIF / DESKTOP MENU)
+   ========================================== */
+const SHARE_URL = 'https://gvincenzi.github.io/elysee-2027/';
+const shareTriggerBtn = document.getElementById('share-trigger-btn');
+const sharePopover = document.getElementById('share-popover');
+const shareCopyBtn = document.getElementById('share-copy-btn');
+const shareCopyLabel = document.getElementById('share-copy-label');
+
+function getSharePayload() {
+  const target = new Date('2027-04-18T08:00:00').getTime();
+  const daysLeft = Math.max(0, Math.floor((target - Date.now()) / 86400000));
+
+  return {
+    title: 'Élysée 2027 — Observatoire de la campagne',
+    text: `Présidentielle 2027 (J-${daysLeft} avant le 1er tour) : suivez la moyenne des sondages, les duels et le calendrier de la campagne en temps réel sur Élysée 2027`,
+    url: SHARE_URL,
+  };
+}
+
+function closeSharePopover() {
+  if (!sharePopover) return;
+  sharePopover.classList.remove('open');
+  sharePopover.setAttribute('aria-hidden', 'true');
+}
+
+if (shareTriggerBtn && sharePopover) {
+  shareTriggerBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const payload = getSharePayload();
+
+    // Partage natif sur mobile (iOS / Android)
+    if (window.innerWidth <= 768 && navigator.share) {
+      try {
+        await navigator.share(payload);
+      } catch {
+        // L'utilisateur a annulé le partage
+      }
+      return;
+    }
+
+    // Menu réseaux + copie sur Desktop
+    document.getElementById('share-x').href =
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(payload.text)}&url=${encodeURIComponent(payload.url)}`;
+    document.getElementById('share-linkedin').href =
+      `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(`${payload.text} ${payload.url}`)}`;
+    document.getElementById('share-whatsapp').href =
+      `https://wa.me/?text=${encodeURIComponent(`${payload.text} ${payload.url}`)}`;
+
+    const isOpen = sharePopover.classList.toggle('open');
+    sharePopover.setAttribute('aria-hidden', String(!isOpen));
+  });
+
+  shareCopyBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(SHARE_URL);
+      shareCopyLabel.textContent = '✓ Lien copié !';
+      setTimeout(() => {
+        shareCopyLabel.textContent = 'Copier le lien';
+        closeSharePopover();
+      }, 1400);
+    } catch {
+      window.prompt('Copiez le lien :', SHARE_URL);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.share-wrap')) closeSharePopover();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSharePopover();
+  });
+}
+
 initTheme();
 startCountdown();
 loadAllData();

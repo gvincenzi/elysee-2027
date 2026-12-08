@@ -8,6 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Élysée 2027" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Élysée 2027 — Observatoire de la campagne" />
+  <meta property="og:description" content="Suivez la moyenne des sondages, les duels et le calendrier de la présidentielle 2027 en temps réel. Projet citoyen, gratuit et open source." />
+  <meta property="og:url" content="https://gvincenzi.github.io/elysee-2027/" />
   <title>Élysée 2027 — Observatoire de la campagne</title>
 
   <link rel="manifest" href="./manifest.json" />
@@ -19,11 +23,11 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./css/base.css?v=1" />
-  <link rel="stylesheet" href="./css/layout.css?v=5" />
+  <link rel="stylesheet" href="./css/layout.css?v=6" />
   <link rel="stylesheet" href="./css/countdown.css?v=1" />
-  <link rel="stylesheet" href="./css/polls.css?v=4" />
-  <link rel="stylesheet" href="./css/drawer.css?v=3" />
-  <link rel="stylesheet" href="./css/mobile.css?v=9" />
+  <link rel="stylesheet" href="./css/polls.css?v=5" />
+  <link rel="stylesheet" href="./css/drawer.css?v=4" />
+  <link rel="stylesheet" href="./css/mobile.css?v=10" />
 </head>
 <body>
   <div class="aurora-bg">
@@ -121,6 +125,36 @@
         <div class="skeleton" style="height:420px"></div>
       </div>
     </section>
+
+    <!-- 2. BARRE DE PARTAGE DISCRÈTE -->
+    <footer class="share-footer">
+      <span class="share-tagline">Observatoire citoyen, gratuit & open source</span>
+      <div class="share-wrap">
+        <button type="button" class="share-pill-btn" id="share-trigger-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          <span>Partager Élysée 2027</span>
+        </button>
+
+        <div class="share-popover" id="share-popover" aria-hidden="true">
+          <button type="button" class="share-menu-item" id="share-copy-btn">
+            <span>🔗</span> <span id="share-copy-label">Copier le lien</span>
+          </button>
+          <a class="share-menu-item" id="share-x" target="_blank" rel="noopener">
+            <span>𝕏</span> <span>Partager sur X</span>
+          </a>
+          <a class="share-menu-item" id="share-linkedin" target="_blank" rel="noopener">
+            <span>in</span> <span>Partager sur LinkedIn</span>
+          </a>
+          <a class="share-menu-item" id="share-whatsapp" target="_blank" rel="noopener">
+            <span>💬</span> <span>Envoyer sur WhatsApp</span>
+          </a>
+        </div>
+      </div>
+    </footer>
+
   </main>
 
   <!-- Barre de navigation fixe en bas (Mobile) -->
@@ -168,6 +202,6 @@
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
 
-  <script type="module" src="./js/main.js?v=3"></script>
+  <script type="module" src="./js/main.js?v=4"></script>
 </body>
 </html>
