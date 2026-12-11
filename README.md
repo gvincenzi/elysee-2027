@@ -104,7 +104,7 @@ Ouvrez ensuite `http://localhost:8000` (ou le port affiché) dans votre navigate
 
 ## 👤 Auteur
 
-**Giuseppe Vincenzi**
+[**Giuseppe Vincenzi**](https://gvincenzi.github.io/fr/)
 
 ---
 
