@@ -215,8 +215,8 @@ function buildPollCarouselHtml({ id, badge, title, polls, currentIndex, showAll,
             </div>
           </div>
           <div class="duel-split-bar">
-            <div class="duel-split-left" style="width:${displayed[0].score}%; background:${getPartyColor(displayed[0].name)};">${displayed[0].score.toFixed(0)}%</div>
-            <div class="duel-split-right" style="width:${displayed[1].score}%; background:${getPartyColor(displayed[1].name)};">${displayed[1].score.toFixed(0)}%</div>
+            <div class="duel-split-left" style="width:${displayed[0].score}%; background:${getPartyColor(displayed[0].name)};">${displayed[0].score.toFixed(1)}%</div>
+            <div class="duel-split-right" style="width:${displayed[1].score}%; background:${getPartyColor(displayed[1].name)};">${displayed[1].score.toFixed(1)}%</div>
           </div>
         </div>
       ` : ''}
