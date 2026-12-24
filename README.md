@@ -24,7 +24,7 @@ Conçu sans base de données ni serveur backend, le projet s'appuie exclusivemen
 
 ## ✨ Fonctionnalités principales
 
-- **Compte à rebours en direct** jusqu'au 1er tour (18 avril 2027) et repères du 2nd tour (2 mai 2027).
+- **Compte à rebours en direct** jusqu'au 1er tour (11 avril 2027) et repères du 2nd tour (25 avril 2027).
 - **Baromètre des sondages (1er & 2nd tour)** :
   - **Sélecteur de période dynamique** (« Période depuis le ») permettant de remonter dans l'historique des sondages (réinitialisé sur les 7 derniers jours à chaque ouverture et borné à la date du dernier relevé disponible).
   - **Moyenne des instituts (1er tour)** calculée automatiquement sur l'ensemble des sondages de la période sélectionnée.

@@ -34,7 +34,7 @@ function escapeHtml(str) {
    1. COMPTE À REBOURS & THÈME
    ========================================== */
 function startCountdown() {
-  const target = new Date('2027-04-18T08:00:00').getTime();
+  const target = new Date('2027-04-11T08:00:00').getTime();
   const elDays = document.getElementById('cd-days');
   const elHours = document.getElementById('cd-hours');
   const elMins = document.getElementById('cd-mins');
@@ -319,7 +319,7 @@ function refreshSingleCarousel(id, polls) {
 
   const html = buildPollCarouselHtml({
     id,
-    badge: isT1 ? '1er Tour • 18 Avril 2027' : '2nd Tour • 2 Mai 2027',
+    badge: isT1 ? '1er Tour • 11 Avril 2027' : '2nd Tour • 25 Avril 2027',
     title: isT1 ? 'Classement du 1er tour (Top 5)' : 'Duels testés au 2nd tour',
     polls: list,
     currentIndex: isT1 ? idxT1 : idxT2,
@@ -381,7 +381,7 @@ function renderPolls(polls) {
     <div class="polls-stack">
       ${buildPollCarouselHtml({
         id: 't1',
-        badge: '1er Tour • 18 Avril 2027',
+        badge: '1er Tour • 11 Avril 2027',
         title: 'Classement du 1er tour (Top 5)',
         polls: pollsT1,
         currentIndex: idxT1,
@@ -392,7 +392,7 @@ function renderPolls(polls) {
       <div class="polls-right-col">
         ${buildPollCarouselHtml({
           id: 't2',
-          badge: '2nd Tour • 2 Mai 2027',
+          badge: '2nd Tour • 25 Avril 2027',
           title: 'Duels testés au 2nd tour',
           polls: pollsT2,
           currentIndex: idxT2,
@@ -791,14 +791,14 @@ function renderKiosqueDrawer() {
 
 function renderParrainagesDrawer() {
   const items = [
-    { name: 'Ouverture officielle', role: 'Décret de convocation (Fév. 2027)', count: 0, depts: 0, color: '#64748b' },
+    { name: 'Ouverture officielle', role: 'Lendemain du décret (fév. 2027)', count: 0, depts: 0, color: '#64748b' },
     { name: 'Seuil légal requis', role: 'Validation Conseil constitutionnel', count: 500, depts: 30, color: '#2563eb' },
   ];
 
   drawerBody.innerHTML = `
     <div class="glass-card" style="padding:1.35rem;">
       <p style="color:var(--text-muted);font-size:0.9rem;line-height:1.5;">
-        La collecte officielle débutera au plus tard le <strong>7 février 2027</strong> et s'achèvera le <strong>12 mars 2027</strong>.
+        La collecte officielle débutera au plus tard le <strong>1er février 2027</strong> (lendemain du décret) et s'achèvera le <strong>5 mars 2027 à 18h</strong>.
         Chaque candidat doit réunir au moins <strong>500 signatures d'élus</strong> réparties sur au moins <strong>30 départements</strong> (max. 50 par département).
       </p>
     </div>
@@ -826,10 +826,10 @@ function renderParrainagesDrawer() {
 }
 
 const EVENTS = [
-  { title: 'Ouverture du recueil des parrainages', date: '2027-02-07', desc: 'Publication du décret de convocation des électeurs.' },
-  { title: 'Clôture des parrainages (500 signatures)', date: '2027-03-12', desc: 'Date limite de dépôt au Conseil constitutionnel à 18h.' },
-  { title: '1er Tour — Élection Présidentielle', date: '2027-04-18', desc: 'Ouverture des bureaux de vote de 8h à 19h/20h.' },
-  { title: '2nd Tour — Élection Présidentielle', date: '2027-05-02', desc: 'Second tour et proclamation des résultats.' },
+  { title: 'Ouverture du recueil des parrainages', date: '2027-02-01', desc: 'Au plus tard le lendemain du décret de convocation des électeurs (fin janvier).' },
+  { title: 'Clôture des parrainages (500 signatures)', date: '2027-03-05', desc: 'Date limite de dépôt au Conseil constitutionnel à 18h (et fin des inscriptions sur les listes).' },
+  { title: '1er Tour — Élection Présidentielle', date: '2027-04-11', desc: 'Ouverture des bureaux de vote de 8h à 19h/20h.' },
+  { title: '2nd Tour — Élection Présidentielle', date: '2027-04-25', desc: 'Second tour et proclamation des résultats.' },
 ];
 
 function downloadIcs(ev) {
@@ -1018,7 +1018,7 @@ const shareCopyBtn = document.getElementById('share-copy-btn');
 const shareCopyLabel = document.getElementById('share-copy-label');
 
 function getSharePayload() {
-  const target = new Date('2027-04-18T08:00:00').getTime();
+  const target = new Date('2027-04-11T08:00:00').getTime();
   const daysLeft = Math.max(0, Math.floor((target - Date.now()) / 86400000));
 
   return {
